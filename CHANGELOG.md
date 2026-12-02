@@ -40,6 +40,9 @@ All notable changes to this project will be documented in this file.
   `block/dimensions:addinstance` default as installed (cloned from `moodle/site:manageblocks`, so
   manager and editing teacher), the favourite rule as the web service applies it, and the release
   versions in the Requirements table.
+- Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
+  repository: many sites install straight from GitHub. The package for the Moodle plugins
+  directory stays English-only and is built apart.
 
 ## [v5.3-r1] - 2026-10-18
 
