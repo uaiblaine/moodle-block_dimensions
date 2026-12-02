@@ -31,6 +31,9 @@ All notable changes to this project will be documented in this file.
   section, and the `block/dimensions:addinstance` default as installed (cloned from
   `moodle/site:manageblocks`, so manager and editing teacher); its pictures are `main`'s, on
   Moodle 5.3.
+- Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
+  repository: many sites install straight from GitHub. The package for the Moodle plugins
+  directory stays English-only and is built apart.
 
 ## [v5.1-r1] - 2026-10-18
 
