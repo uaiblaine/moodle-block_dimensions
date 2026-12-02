@@ -335,10 +335,10 @@ https://github.com/uaiblaine/moodle-block_dimensions/pulls
 Translations
 ------------
 
-The English strings ship in the package. The Brazilian Portuguese translation is maintained in this
-repository (`lang/pt_br`) and reaches sites through [AMOS](https://lang.moodle.org/), as the plugins
-directory requires; it is left out of the release package. Every other translation goes through
-AMOS too.
+The English strings and the Brazilian Portuguese translation (`lang/pt_br`) are maintained in this
+repository and ship in its downloads and release zips. The package in the Moodle plugins directory
+carries English only, as the directory requires; sites that install from there get the translation
+through [AMOS](https://lang.moodle.org/). Every other translation goes through AMOS too.
 
 
 Right-to-left support
