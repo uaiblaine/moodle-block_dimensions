@@ -1831,7 +1831,7 @@ body[data-bs-theme="dark"],
     color: var(--block-dimensions-ink);
     font-size: 0.8125rem;
     font-weight: 600;
-    text-decoration: underline;
+    text-decoration: none;
     cursor: pointer;
 }
 
@@ -2827,4 +2827,19 @@ body[data-bs-theme="dark"],
     .block_dimensions .plan-card:hover {
         transform: none;
     }
+}
+
+/* ============================================
+   LINK BUTTONS - No Underline, the Ink Changes
+   ============================================ */
+/* An action drawn as a link that stands on its own carries no underline, at rest or hovered, in either colour
+   mode; the pointer changes its ink and the focus ring marks the keyboard (fleet Design System D175, D176). A link
+   inside running text keeps core's underline. The block draws one such control, the chips row's "Clear all": the
+   ink at rest (its own rule above), the brand's ink under the pointer. It is a plain button, not a .btn-link, so
+   neither core's dark-mode underline of a region's links nor Bootstrap's .btn-link:hover reaches it; only this
+   sheet could underline it. tests/local/link_buttons_css_test.php fails on a .btn-link the block starts to draw,
+   which would need the weights of action-button.md, "Link button". */
+.block_dimensions .dims-line-clearall:hover {
+    color: var(--block-dimensions-brand-ink);
+    text-decoration: none;
 }

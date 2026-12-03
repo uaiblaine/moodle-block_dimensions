@@ -24,7 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version = 2026100508;
+$plugin->version = 2026100509;
 $plugin->requires = 2026100500;
 $plugin->supported = [503, 503];
 $plugin->component = 'block_dimensions';
