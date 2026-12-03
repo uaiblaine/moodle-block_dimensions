@@ -1,0 +1,77 @@
+[
+  {
+    "name": "block-page",
+    "user": "demo.student",
+    "theme": "boost",
+    "url": "/blocks/dimensions/index.php",
+    "caption": "The Dimensions page: plan cards with covers, tags and a competency trail, and the competency cards below",
+    "camp": true,
+    "actions": [
+      {
+        "wait-for": ".dims-filter-tab"
+      },
+      {
+        "wait": 800
+      }
+    ]
+  },
+  {
+    "name": "status-completed",
+    "user": "demo.student",
+    "theme": "boost",
+    "url": "/blocks/dimensions/index.php",
+    "caption": "The Completed bucket of the plans section, each card with its status chip, frozen trail and View plan button",
+    "camp": true,
+    "actions": [
+      {
+        "wait-for": "[data-status-filter=\"complete\"]"
+      },
+      {
+        "click": "[data-status-filter=\"complete\"]"
+      },
+      {
+        "wait": 1500
+      }
+    ]
+  },
+  {
+    "name": "filter-chips",
+    "user": "demo.student",
+    "theme": "boost",
+    "url": "/blocks/dimensions/index.php",
+    "caption": "Competency cards narrowed by two filters, shown as chips under the filter line with Clear all",
+    "camp": true,
+    "actions": [
+      {
+        "wait-for": "[data-fav-star=\"competency\"]"
+      },
+      {
+        "click": "[data-fav-star=\"competency\"]"
+      },
+      {
+        "wait": 2000
+      },
+      {
+        "click": "[data-line-type=\"competency\"] [data-action=\"dims-filters-toggle\"]"
+      },
+      {
+        "wait-for": "[data-filters-type=\"competency\"] [data-filter-value=\"Digital\"]"
+      },
+      {
+        "click": "[data-filters-type=\"competency\"] [data-filter-value=\"Digital\"]"
+      },
+      {
+        "click": "[data-filters-type=\"competency\"] [data-filter-value=\"Elective\"]"
+      },
+      {
+        "click": "[data-line-type=\"competency\"] [data-action=\"dims-panel-show\"]"
+      },
+      {
+        "wait": 1500
+      }
+    ],
+    "viewport": "1440x1440",
+    "clip": ".block-dimensions-content",
+    "pad": 16
+  }
+]

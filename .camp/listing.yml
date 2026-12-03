@@ -1,0 +1,41 @@
+# CAMP listing (camp-registry.org): read with its screenshots from git at each `v*` tag.
+# Validate with `mdl camp lint`; the screenshots block is rewritten by `mdl shots` from
+# docs/screenshots/shots.json. Template: moodle-dev/templates/camp/listing.yml.
+name: Dimensions
+summary: "Your learning path, one glance away: a block of learning plan and competency cards with filters, search and favourites."
+description: |
+  Dimensions is a block that turns a learner's Moodle learning plans into cards, so the Dashboard
+  finally says where the learner is, what comes next and what matters to them. It is the learner
+  front door of Competency Dimensions (`local_dimensions`).
+
+  - **Plan cards** with a cover or colour, tags, the competency count and a trail of the plan's
+    competencies, with a Continue or Access button that lands on the right view.
+  - **Competency cards** that lead straight to each competency's courses.
+  - **A status scope** for plans: Active, In review and Completed, each loaded when first asked
+    for. A completed plan shows the ratings Moodle froze when it was completed.
+  - **A filter line per section**: search, a favourites star and a Filters panel with counts and
+    chips, folding down to a phone with the panel as a bottom sheet.
+  - **Favourites first**: the first paint asks only for starred cards; the rest load on demand.
+  - **A page of its own**, optional, that can be offered as the site start page.
+  - Follows Moodle's dark mode and the `theme_dimensions` family tokens; built for performance
+    (client-side rendering, cache-backed metadata, no session lock).
+
+  Requires core competencies enabled and the `local_dimensions` plugin from the branch for the
+  same Moodle version. One branch per Moodle version: 4.5, 5.1, 5.2 and 5.3. No database tables of
+  its own. Personal data: the cards a learner stars are kept as favourites in core's `favourite`
+  table until unstarred, deleted by a privacy request or the plugin's uninstall; a short-lived
+  "return to plan" hint lives in the login session. All of it is exported and deleted through the
+  Privacy API.
+labels:
+  - fully-free
+links:
+  docs: https://github.com/uaiblaine/moodle-block_dimensions#readme
+  issues: https://github.com/uaiblaine/moodle-block_dimensions/issues
+  changelog: https://github.com/uaiblaine/moodle-block_dimensions/blob/main/CHANGELOG.md
+screenshots:
+  - path: docs/screenshots/camp/01-block-page.png
+    caption: "The Dimensions page: plan cards with covers, tags and a competency trail, and the competency cards below"
+  - path: docs/screenshots/camp/02-status-completed.png
+    caption: "The Completed bucket of the plans section, each card with its status chip, frozen trail and View plan button"
+  - path: docs/screenshots/camp/03-filter-chips.png
+    caption: "Competency cards narrowed by two filters, shown as chips under the filter line with Clear all"
