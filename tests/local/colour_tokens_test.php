@@ -276,12 +276,14 @@ final class colour_tokens_test extends \basic_testcase {
      * Asserted for equality, so both raising it and adding an unresolvable rule fail. Lower it only
      * together with the change that makes a rule resolvable.
      *
-     * The two current cases are not defects. The active filter tab paints background: transparent
+     * The three current cases are not defects. The active filter tab paints background: transparent
      * and its label reads over the sliding indicator pill, a sibling element that paints surface -
      * z-order, which a selector scan cannot model. The hovered trail label sits on the card body,
-     * whose background is set on a selector that is not a textual prefix of the label's.
+     * whose background is set on a selector that is not a textual prefix of the label's. The hovered
+     * "Clear all" paints no ground (the Design System's link button) and reads over the toolbar,
+     * which paints none either: the ground is the block's, set by the theme.
      */
-    private const UNRESOLVED_BUDGET = 2;
+    private const UNRESOLVED_BUDGET = 3;
 
     /**
      * @var array Rules painted with an admin-chosen colour, inside which no mode token may appear.
