@@ -18,6 +18,9 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **"Clear all" on the chips row has no underline** (2025100604, D175, D176): it reads in the ink at rest
+  and in the brand ink under the pointer, and keeps its size, weight and place.
+  The block draws no other link-looking button, and a link inside text keeps core's underline.
 - **The filter line follows the Design System's twelfth round** (D107, D109, D110): the Filters button draws
   the funnel (`fa-filter`) in place of the sliders, and the open search's eraser is a 24 px square at radius
   xs (ink-muted at rest, `surface-alt` ground and `ink` on hover, the icon buttons' focus ring), named "Clear
