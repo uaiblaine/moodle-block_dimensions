@@ -641,3 +641,22 @@ This also retires the discount every "through the unchecked pill's 0.8 opacity" 
 `tokens.html` and `maps/block.md` carried for the resting count badge's border and label: those
 numbers were always the true worst case, and now they are also the numbers as drawn, with no
 multiplication to track.
+
+# Re-baseline — the favourite star reads the family token (2026-12-15)
+
+**`favourite` joined the family contract and lost its dark value.** The token block declares
+`--block-dimensions-favourite: var(--dimensions-favourite, #e8590c)`, and neither mode rule (the
+activation rule nor the inert OS-preference block) assigns it. Fleet Design System D198, as amended
+on 2026-12-15: an icon keeps its hue, and a plugin authors no dark-only colour for it; the family
+theme decides the star's dark colour (theme_dimensions gives `--bs-orange` under core's dark palette
+and the light hue under its adaptive one).
+
+So the dark column of this kit, drawn on Boost, shows `#e8590c` where it showed `#fd7e14`: the filled
+star is 4.52:1 on its `surface` disc and 3.83:1 on the `surface-alt` hover step (it was 6.30 and
+5.33:1), and the competency gradient's middle stop is `#e8590c` in both modes. The earlier claim
+that no single hue clears 3:1 on both grounds was never true of `#e8590c`; it was the margin on the
+dark inset surface (3.21:1) that had argued for a brighter dark star.
+
+The mode layer's bound is now two tokens, `shadow` and `scrim`; `colour_tokens_test` holds it
+(`DARK_OWNED`), and `test_contract_tokens_read_the_family_token_first` now requires `favourite` to
+read `--dimensions-favourite` first, since `NOT_IN_CONTRACT` is empty.

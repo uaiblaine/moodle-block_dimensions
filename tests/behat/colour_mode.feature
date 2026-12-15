@@ -58,6 +58,9 @@ Feature: The block's colours follow the host page and nothing else
 
   # The only scenario that needs a dark palette in core's stylesheet, so the only one guarded.
   # The guard detects the palette at run time instead of trusting the branch number.
+  # The star is the control: it keeps its hue in dark mode (Design System D198). Its dark colour is
+  # the family theme's --dimensions-favourite, which Boost does not declare, so here it resolves to
+  # the light fallback.
   @B4
   Scenario: The block's own decorative tokens flip with the host
     Given I log in as "student1"
@@ -65,4 +68,4 @@ Feature: The block's colours follow the host page and nothing else
     When the host colour mode is "dark"
     Then the "block-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 55%)" on the host
     And the "block-dimensions-scrim" colour token should resolve to "rgb(29 33 37 / 72%)" on the host
-    And the "block-dimensions-favourite" colour token should resolve to "#fd7e14" on the host
+    And the "block-dimensions-favourite" colour token should resolve to "#e8590c" on the host

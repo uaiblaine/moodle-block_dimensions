@@ -91,14 +91,15 @@ body {
 
     /* Tier 2 - the four core cannot supply. focus-ring chains --bs-emphasis-color, which
        flips with the colour mode, and deliberately not --bs-focus-ring-color, which does not.
-       The other three are the only plugin-authored values with a dark counterpart, and that
+       shadow and scrim are the only plugin-authored values with a dark counterpart, and that
        bound keeps this plugin from painting a dark surface on a light page: the worst a
-       wrongly firing activation block can do is deepen a shadow, darken a veil and brighten
-       a star. */
+       wrongly firing activation block can do is deepen a shadow and darken a veil. The star
+       keeps its hue (Design System D198): its dark colour is the family theme's
+       --dimensions-favourite, and the light star clears 3:1 on every dark surface without it. */
     --block-dimensions-focus-ring: var(--dimensions-focus-ring, var(--bs-emphasis-color, var(--gray-dark, #343a40)));
     --block-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 10%));
     --block-dimensions-scrim: var(--dimensions-scrim, rgb(255 255 255 / 72%));
-    --block-dimensions-favourite: #e8590c;
+    --block-dimensions-favourite: var(--dimensions-favourite, #e8590c);
 }
 
 /* ============================================
@@ -121,16 +122,15 @@ body {
    Do not key rules off .theme-dark or body.dark: nothing in Moodle 4.5, 5.1, 5.2 or 5.3-dev,
    nor in Boost Union, emits either.
 
-   Only the three plugin-owned decorative tokens are assigned here; the others follow core's
-   --bs-* values or do not change with the mode. So even firing on a branch with no dark
-   palette, this rule cannot make the plugin dark on a light page. colour_tokens_test pins the
-   three-token bound and body as the subject.
+   Only the two plugin-owned decorative tokens, shadow and scrim, are assigned here; the others
+   follow core's --bs-* values or the family theme's tokens, or do not change with the mode. So
+   even firing on a branch with no dark palette, this rule cannot make the plugin dark on a
+   light page. colour_tokens_test pins the two-token bound and body as the subject.
    ============================================ */
 body[data-bs-theme="dark"],
 [data-bs-theme="dark"] body {
     --block-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 55%));
     --block-dimensions-scrim: var(--dimensions-scrim, rgb(29 33 37 / 72%));
-    --block-dimensions-favourite: #fd7e14;
 }
 
 /* ============================================
@@ -150,7 +150,7 @@ body[data-bs-theme="dark"],
    directly would override an explicit user choice and could make this plugin dark inside a
    light page.
 
-   It assigns only the three plugin-owned decorative tokens. The others follow core's --bs-*
+   It assigns only the two plugin-owned decorative tokens. The others follow core's --bs-*
    values, which are already dark on a genuinely dark host; a host that paints dark without
    dark --bs-* values should set data-bs-theme rather than have this block widened. So even
    switched on, this block cannot produce a dark plugin on a light page, and it is not a second
@@ -168,7 +168,6 @@ body[data-bs-theme="dark"],
     body[data-dimensions-media-optin]:not([data-bs-theme="light"]) {
         --block-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 55%));
         --block-dimensions-scrim: var(--dimensions-scrim, rgb(29 33 37 / 72%));
-        --block-dimensions-favourite: #fd7e14;
     }
 }
 
@@ -2375,8 +2374,9 @@ body[data-bs-theme="dark"],
     border: none;
     border-radius: 50%;
     /* An opaque disc, so the star's ground is known whatever card art sits
-       behind it: the filled star is 3.58:1 on surface in light and 6.30:1 in
-       dark, and the empty one 7.10:1 and 7.57:1 (WCAG 1.4.11). A translucent
+       behind it: the filled star is 3.58:1 on surface in light and 4.52:1 in
+       dark (6.30:1 with the family theme's dark star), and the empty one 7.10:1
+       and 7.57:1 (WCAG 1.4.11). A translucent
        disc such as the scrim lets the art through, and over black art the
        light star falls to 1.80:1. colour_tokens_test pins the opaque ground. */
     background: var(--block-dimensions-surface);
@@ -2394,7 +2394,7 @@ body[data-bs-theme="dark"],
 }
 
 /* surface-alt is the next rung, and still opaque: the filled star is 3.40:1
-   on it in light and 5.33:1 in dark. */
+   on it in light and 3.83:1 in dark (5.33:1 with the family theme's dark star). */
 .block_dimensions .dims-fav-btn:hover {
     background: var(--block-dimensions-surface-alt);
     transform: scale(1.1);
@@ -2412,9 +2412,10 @@ body[data-bs-theme="dark"],
 }
 
 /* Favourite star icons. Orange, not the conventional yellow: #ffc107 on white
-   is 1.63:1 and fails 1.4.11. No single hue clears 3:1 on both the light and
-   the dark ground, so the favourite token flips: #e8590c light, #fd7e14 dark.
-   The empty star takes ink-muted, 7.10:1 light. */
+   is 1.63:1 and fails 1.4.11. #e8590c clears 3:1 on every surface of both
+   modes, so the plugin authors no dark star (Design System D198): the family
+   theme's --dimensions-favourite decides it. The empty star takes ink-muted,
+   7.10:1 light. */
 .block_dimensions .dims-fav-icon-filled {
     font-size: 1rem;
     color: var(--block-dimensions-favourite);

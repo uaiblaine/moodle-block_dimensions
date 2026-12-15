@@ -37,6 +37,13 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
+- **The favourite star takes its dark colour from the theme** (2026100510, D198): the star's colour token reads
+  the family token `--dimensions-favourite` first, with `#e8590c` as its fallback, and neither dark rule (the
+  activation rule and the inert OS-preference block) gives it a colour of its own any more. Under
+  theme_dimensions the theme decides the dark star: core's orange under core's dark palette, the light hue under
+  its adaptive palette. Without that theme the star keeps `#e8590c` in dark mode: 4.52:1 on its disc and 3.83:1
+  on the disc's hover step. The competency card's fallback gradient, whose middle stop is the same token,
+  follows it.
 - **"Clear all" on the chips row has no underline** (2026100509, D175, D176): it reads in the ink at rest
   and in the brand ink under the pointer, and keeps its size, weight and place.
   The block draws no other link-looking button, and a link inside text keeps core's underline.

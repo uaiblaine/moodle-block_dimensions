@@ -61,8 +61,8 @@
   --bk-empty-circle:rgba(222,226,230,.75);--bk-ghost-fg:rgba(222,226,230,.75);--bk-ghost-circle:#495057;
   --bk-accent-deep:#6fa7d9;--bk-counter-active-bg:#031626;--bk-counter-active-fg:#6fa7d9;--bk-select-hover-border:rgba(222,226,230,.75);
   --bk-section-from:#6fa7d9;--bk-section-to:#6fa7d9;--bk-plan-grad-b:#6fa7d9;
-  --bk-comp-grad-a:#90682f;--bk-comp-grad-b:#fd7e14;--bk-comp-grad-c:#f6ce95;
-  --bk-tag-bg:#343a40;--bk-tag-fg:#dee2e6;--bk-star:#fd7e14;
+  --bk-comp-grad-a:#90682f;--bk-comp-grad-b:#e8590c;--bk-comp-grad-c:#f6ce95;
+  --bk-tag-bg:#343a40;--bk-tag-fg:#dee2e6;--bk-star:#e8590c;
   color:var(--bk-text);background:var(--bk-page);
 }
 .bk-tok h1{font-size:17px;font-weight:700;margin:0 0 2px;}
@@ -174,12 +174,12 @@
       <div class="tk"><span class="sw" style="background:#000"></span><span class="nm">focus-ring <small>every focus indicator in the plugin, one shape</small></span><span class="hex">#000000<br>#ffffff<br>#343a40</span></div>
       <div class="tk"><span class="sw" style="background:rgba(0,0,0,.35)"></span><span class="nm">shadow <small>card rest and hover, access-pill rest and lift, indicator, favourite disc, active favourite pill</small></span><span class="hex">rgb(0 0 0 / 10%)<br>rgb(0 0 0 / 55%)<br>same as light</span></div>
       <div class="tk"><span class="sw" style="background:rgba(120,120,120,.5)"></span><span class="nm">scrim <small>mobile sticky header veil</small></span><span class="hex">rgb(255 255 255 / 72%)<br>rgb(29 33 37 / 72%)<br>same as light</span></div>
-      <div class="tk"><span class="sw" style="background:#e8590c"></span><span class="nm">favourite <small>the filled star, the empty star on hover, competency-gradient middle stop</small></span><span class="hex">#e8590c<br>#fd7e14<br>same as light</span></div>
+      <div class="tk"><span class="sw" style="background:#e8590c"></span><span class="nm">favourite <small>the filled star, the empty star on hover, competency-gradient middle stop</small></span><span class="hex">#e8590c<br>#e8590c (the theme's under theme_dimensions)<br>same as light</span></div>
     </div>
     <div class="bk-col">
       <p class="note"><b>The focus ring chains <code>--bs-emphasis-color</code> on purpose, and deliberately NOT <code>--bs-focus-ring-color</code></b>, which core fails to flip — that value measures 1.02:1 on the dark page. One shape everywhere: <code>outline: 2px solid var(--block-dimensions-focus-ring); outline-offset: 2px</code>, with two documented exceptions at <code>-2px</code> whose platter is <code>overflow: hidden</code>. Nothing draws a focus indicator with a <code>box-shadow</code>, because a <code>box-shadow</code> is not painted at all under <code>forced-colors: active</code>. Ratios: 21.0 : 1 light, 16.2 : 1 dark, 11.5 : 1 on 4.5.</p>
-      <p class="note"><b>These are the only three values with a plugin-authored dark counterpart</b>, and they are the entire body of <code>body[data-bs-theme="dark"], [data-bs-theme="dark"] body</code>. The bound matters: the worst a wrongly-firing activation block can do is deepen a shadow, darken a veil and brighten a star.</p>
-      <p class="note"><b>The star moved off <code>#ffc107</code> and the reason is arithmetic.</b> Bootstrap warning yellow is 1.63 : 1 on white — a non-text indicator under the 3 : 1 floor. <code>favourite</code> is <code>#e8590c</code> light and <code>#fd7e14</code> dark, both clearing 3 : 1 on the opaque disc the star sits on and on its hover step: 3.58 and 3.40 : 1 light, 6.30 and 5.33 : 1 dark.</p>
+      <p class="note"><b><code>shadow</code> and <code>scrim</code> are the only two values with a plugin-authored dark counterpart</b>, and they are the entire body of <code>body[data-bs-theme="dark"], [data-bs-theme="dark"] body</code>. The bound matters: the worst a wrongly-firing activation block can do is deepen a shadow and darken a veil. <code>favourite</code> left that rule on 2026-12-15: it reads <code>var(--dimensions-favourite, #e8590c)</code>, so the family theme decides the dark star (Design System D198).</p>
+      <p class="note"><b>The star moved off <code>#ffc107</code> and the reason is arithmetic.</b> Bootstrap warning yellow is 1.63 : 1 on white — a non-text indicator under the 3 : 1 floor. <code>favourite</code> is <code>#e8590c</code> in both modes, clearing 3 : 1 on the opaque disc the star sits on and on its hover step: 3.58 and 3.40 : 1 light, 4.52 and 3.83 : 1 dark (6.30 and 5.33 : 1 under theme_dimensions on core's dark palette, which gives the star <code>--bs-orange</code>).</p>
     </div>
   </div>
 
@@ -198,7 +198,7 @@
     </div>
     <div class="bk-col">
       <div class="grad halftone" style="background:linear-gradient(135deg,#f9deb8 0%,#e8590c 50%,#60451f 100%)"><span>competency card — warning-edge → favourite → warning-ink</span></div>
-      <p class="note">Light <code>#f9deb8 → #e8590c → #60451f</code>, dark <code>#90682f → #fd7e14 → #f6ce95</code> — the warm three stops now hold the warm family in <em>both</em> modes instead of only in light. The halftone dot grid over it is untouched: <code>radial-gradient(circle, var(--dimension-customtextcolor, #00000082) 0, transparent 1px)</code> at <code>5px</code> / <code>opacity(.5)</code>. Was a hand-written <code>#ffc107 → #fd7e14 → #e8590c</code>, and before that <span class="was">#f5af19 → #f12711 → #ef4136</span>.</p>
+      <p class="note">Light <code>#f9deb8 → #e8590c → #60451f</code>, dark <code>#90682f → #e8590c → #f6ce95</code> (the middle stop is <code>--bs-orange</code> under theme_dimensions on core's dark palette) — the warm three stops now hold the warm family in <em>both</em> modes instead of only in light. The halftone dot grid over it is untouched: <code>radial-gradient(circle, var(--dimension-customtextcolor, #00000082) 0, transparent 1px)</code> at <code>5px</code> / <code>opacity(.5)</code>. Was a hand-written <code>#ffc107 → #fd7e14 → #e8590c</code>, and before that <span class="was">#f5af19 → #f12711 → #ef4136</span>.</p>
     </div>
   </div>
   <p class="note">Keeping one card warm and the other cool is what distinguishes a competency card from a plan card at a glance, and it survived both migrations. The gradient carries <b>no contrast obligation of its own</b> — the access pill, the favourite disc and the dimension chip all paint their own ground — so the stops are chosen to hold the family in both modes rather than to clear a floor.</p>
