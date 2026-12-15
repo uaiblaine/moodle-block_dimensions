@@ -110,11 +110,20 @@ final class colour_tokens_test extends \basic_testcase {
     /** @var string The theme_dimensions family namespace: read first by every contract token, never declared here. */
     private const FAMILY = '--dimensions-';
 
-    /** @var array Token-block suffixes that are NOT in the family contract: they stay plain literals. */
-    private const NOT_IN_CONTRACT = ['favourite'];
+    /**
+     * @var array Token-block suffixes that are NOT in the family contract: they stay plain literals.
+     *
+     * Empty: favourite joined the contract as --dimensions-favourite (Design System D198), so every
+     * token-block suffix reads its family token first.
+     */
+    private const NOT_IN_CONTRACT = [];
 
-    /** @var array The only three tokens the mode layer may assign, and nothing else may join them. */
-    private const DARK_OWNED = ['shadow', 'scrim', 'favourite'];
+    /**
+     * @var array The only two tokens the mode layer may assign, and nothing else may join them.
+     *
+     * Not favourite: an icon keeps its hue and its dark colour is the family theme's (Design System D198).
+     */
+    private const DARK_OWNED = ['shadow', 'scrim'];
 
     /**
      * @var string The dark activation selector, both arms, exactly as the stylesheet writes it.
@@ -1084,12 +1093,12 @@ final class colour_tokens_test extends \basic_testcase {
      *
      * The token block, and the two dark redeclarations of shadow and scrim (the activation rule and
      * the inert OS-preference block), which would otherwise win over the theme's dark value. The
-     * contract is theme_dimensions/docs/tokens.md. Tokens outside it (favourite, icon-glyph, the
+     * contract is theme_dimensions/docs/tokens.md. Tokens outside it (icon-glyph, the
      * tabs-* family and the rest) must not read a family token, and the plugin never declares a
      * --dimensions-* name nor reads one outside the contract.
      *
      * Changes that must make it fail: unwrap one contract token; unwrap one dark redeclaration;
-     * wrap favourite; declare --dimensions-surface here.
+     * unwrap favourite; declare --dimensions-surface here.
      *
      * @return void
      */
@@ -1286,16 +1295,16 @@ final class colour_tokens_test extends \basic_testcase {
     /* --------------------------------------------------------------------------------------- */
 
     /**
-     * The mode layer may assign the three plugin-owned decorative tokens and nothing else.
+     * The mode layer may assign the two plugin-owned decorative tokens and nothing else.
      *
      * The mode layer is every rule whose selector reads data-bs-theme or that sits in the
-     * prefers-color-scheme block, and there must be exactly two. The other 31 tokens follow core's
-     * own --bs-* values, so a wrongly firing mode rule can only deepen a shadow, darken the scrim
-     * and brighten the favourite star; it cannot give the plugin a surface or an ink that core did
-     * not supply, which is how a plugin ends up dark on a light page.
+     * prefers-color-scheme block, and there must be exactly two. The other 32 tokens follow core's
+     * own --bs-* values or the family theme's, so a wrongly firing mode rule can only deepen a shadow
+     * and darken the scrim; it cannot give the plugin a surface or an ink that core did not supply,
+     * which is how a plugin ends up dark on a light page.
      *
-     * Changes that must make it fail: assign a surface token in the dark block; add another rule
-     * inside the prefers-color-scheme block.
+     * Changes that must make it fail: assign a surface token in the dark block; put a dark favourite
+     * back in either mode rule (D198); add another rule inside the prefers-color-scheme block.
      *
      * @return void
      */
