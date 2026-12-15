@@ -11,6 +11,12 @@ All notable changes to this project will be documented in this file.
   drawn as "R&amp;D" and a plan or competency name with a tag failed the whole response of
   `block_dimensions_get_block_dataset`. Names are formatted by the new `local\plaintext` helper, held by a test that
   scans the plugin. Nothing changes with the setting on. No database changes.
+- **Tag values on the cards are plain text** (2026100512). `tag1`, `tag2` and `tags[].value` carried the select
+  field's option as stored, so an option holding markup, or a `<` followed by anything but a space, failed the whole
+  response of `block_dimensions_get_block_dataset` and the block did not load, and a multilang option was drawn with
+  its markup. They are now formatted like the names on the cards, in the fields' configuration context, which also
+  reaches the filter options and the cards of `plan_cards::for_user()`. An option left empty by this gives no tag.
+  No database changes.
 
 ### Added
 
