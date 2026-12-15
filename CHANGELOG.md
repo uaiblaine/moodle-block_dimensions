@@ -54,6 +54,14 @@ All notable changes to this project will be documented in this file.
   repository: many sites install straight from GitHub. The package for the Moodle plugins
   directory stays English-only and is built apart.
 
+### Fixed
+
+- **The CI sibling check finds the pinned reusable workflow** (2026100511):
+  `colour_tokens_test::test_ci_checks_out_the_family_sibling` recognises the reusable-workflow job whether
+  `ci.yml` calls `moodle-plugin-ci.yml@main` or a commit-pinned `moodle-plugin-ci.yml@<sha>`. Since the
+  workflow was pinned to a commit it matched no job and failed on its own empty-list guard. The test still
+  requires every such job to check out `local_dimensions` under `plugin-dependencies`.
+
 ## [v5.3-r1] - 2026-10-18
 
 ### Upgrading
