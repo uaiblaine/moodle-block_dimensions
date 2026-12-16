@@ -1012,6 +1012,27 @@ class dataset_provider {
     }
 
     /**
+     * The plain text of a tag field's selected option, for a consumer that escapes it once.
+     *
+     * local_dimensions' caches hand over the option as stored, which may hold markup or multilang
+     * spans. It is formatted here and nowhere in the client: filters.js builds the filter options
+     * from the cards' values and matches the cards against them. The context is the system one for
+     * plans and competencies alike, the fields' configuration context, where core's select field
+     * formats its options, so one option is one filter value whichever card carries it.
+     *
+     * @param string|null $option Stored option text from cached metadata, or null for no selection.
+     * @return string|null The plain text, or null when there is no option or nothing is left of it.
+     */
+    protected function format_tag(?string $option): ?string {
+        if ($option === null || $option === '') {
+            return null;
+        }
+        $tag = trim($this->format_plain($option, \context_system::instance()));
+
+        return $tag !== '' ? $tag : null;
+    }
+
+    /**
      * Build a single plan card payload.
      *
      * @param \core_competency\plan $plan Plan object.
@@ -1041,8 +1062,8 @@ class dataset_provider {
         $bgcolor = $this->sanitize_color($templateid ? ($templatemetadata['bgcolor'] ?? null) : null);
         $textcolor = $this->sanitize_color($templateid ? ($templatemetadata['textcolor'] ?? null) : null);
         $tags = [
-            'tag1' => $templateid ? ($templatemetadata['tag1'] ?? null) : null,
-            'tag2' => $templateid ? ($templatemetadata['tag2'] ?? null) : null,
+            'tag1' => $templateid ? $this->format_tag($templatemetadata['tag1'] ?? null) : null,
+            'tag2' => $templateid ? $this->format_tag($templatemetadata['tag2'] ?? null) : null,
         ];
         $normtags = [];
         foreach ($tags as $value) {
@@ -1309,8 +1330,8 @@ class dataset_provider {
         }
 
         $imageurl = $this->sanitize_image_url($metadata['cardimageurl'] ?? null);
-        $tag1 = $metadata['tag1'] ?? null;
-        $tag2 = $metadata['tag2'] ?? null;
+        $tag1 = $this->format_tag($metadata['tag1'] ?? null);
+        $tag2 = $this->format_tag($metadata['tag2'] ?? null);
         $bgcolor = $this->sanitize_color($metadata['bgcolor'] ?? null);
         $textcolor = $this->sanitize_color($metadata['textcolor'] ?? null);
         $tags = [];
