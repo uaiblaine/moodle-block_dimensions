@@ -431,7 +431,7 @@ re-take the affected ones whenever a surface moves.** Every defect fixed in the 
 the stretched card, the clipped tag strip, the missing tag pills, the pills drawing their own keys -
 was found by looking at those captures, not by a gate.
 
-### The colour system: 34 tokens, one activation rule, three plugin-owned values
+### The colour system: 34 tokens, one activation rule, two plugin-owned dark values
 
 **This is the part of the plugin most likely to be broken by a well-meant edit,
 and it is the part with the most tests behind it.** The full design record is
@@ -448,7 +448,7 @@ at the head of `styles.css`. In short:
   Moodle 4.5 declares zero `--bs-*` names and Moodle 5.2 declares zero BS4
   legacy names, so **one chain is correct on every supported branch with no
   branch test anywhere**. Never add a branch conditional to a colour.
-- **Family tokens.** Every contract token is wrapped `--block-dimensions-x: var(--dimensions-x, <own chain>)`, the dark redeclarations of `shadow` and `scrim` too (a bare dark literal would beat the theme's dark value); `favourite` stays a literal. The contract lives in `theme_dimensions/docs/tokens.md`; the plugin never declares a `--dimensions-*` name. `colour_tokens_test::test_contract_tokens_read_the_family_token_first` holds it.
+- **Family tokens.** Every contract token is wrapped `--block-dimensions-x: var(--dimensions-x, <own chain>)`, the dark redeclarations of `shadow` and `scrim` too (a bare dark literal would beat the theme's dark value). `favourite` reads `--dimensions-favourite` and has no dark line: an icon keeps its hue and the theme decides its dark colour (Design System D198). The contract lives in `theme_dimensions/docs/tokens.md`; the plugin never declares a `--dimensions-*` name. `colour_tokens_test::test_contract_tokens_read_the_family_token_first` holds it.
 - `body`, not a plugin class and not `:root`, on purpose. `body` is the ancestor
   of every node the plugin paints, including anything core relocates to
   `document.body`, and an unresolved `var()` **does not fall back to its
@@ -459,16 +459,16 @@ at the head of `styles.css`. In short:
   `data-bs-theme`, which is `<html>` in Moodle 5.3 core and `<body>` in
   theme_moove, so tokens declared on `:root` kept html's light values under
   theme_moove's dark mode. Declared on `body`, they see both.
-- **31 of the 34 need no dark rule at all**, because Moodle 5.1/5.2 already
+- **32 of the 34 need no dark rule at all**, because Moodle 5.1/5.2 already
   compile a complete `[data-bs-theme="dark"]` token block and the chains follow
   it. The card face *is* `--bs-body-bg`, which is also the page background, so
   the two cannot disagree. **Do not give them a dark rule.**
 - The one activation rule is
   `body[data-bs-theme="dark"], [data-bs-theme="dark"] body` and it assigns
-  **exactly three** tokens: `shadow`, `scrim`, `favourite`. That bound is a
+  **exactly two** tokens: `shadow` and `scrim`. That bound is a
   guarantee — the worst a wrongly-firing activation block can do is deepen a
-  shadow, darken a veil and brighten a star; it cannot paint a dark surface on a
-  light page. Adding a fourth token to that rule fails the build.
+  shadow and darken a veil; it cannot paint a dark surface on a light page.
+  Adding a third token to that rule (a dark star included) fails the build.
 - **`body` is the subject of both arms, never a bare `[data-bs-theme="dark"]`.**
   With `body` as the subject, the only ancestor the second arm can match is
   `<html>`. A bare selector matches through any ancestor at any depth and CSS has
@@ -530,7 +530,7 @@ rather than a paragraph.** Each method names the mutation that must redden it.
   exact 34 declarations by **string equality**, not a shape regex (a pattern
   cannot prove a chain terminates in a literal, and the terminating literal *is*
   the plugin's Moodle 4.5 behaviour); the suffix list and its byte-identity with
-  the sibling; that the activation block assigns only the three plugin-owned
+  the sibling; that the activation block assigns only the two plugin-owned
   tokens and has `body` as the subject; that the media block is unreachable; contrast
   floors in all three resolutions (5.x light, 5.x dark, 4.5 fallback); that no
   focus indicator is a `box-shadow` or brand-coloured; that the favourite star

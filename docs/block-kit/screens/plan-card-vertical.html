@@ -66,8 +66,8 @@
   --bk-empty-circle:rgba(222,226,230,.75);--bk-ghost-fg:rgba(222,226,230,.75);--bk-ghost-circle:#495057;
   --bk-accent-deep:#6fa7d9;--bk-counter-active-bg:#031626;--bk-counter-active-fg:#6fa7d9;--bk-select-hover-border:rgba(222,226,230,.75);
   --bk-section-from:#6fa7d9;--bk-section-to:#6fa7d9;--bk-plan-grad-b:#6fa7d9;
-  --bk-comp-grad-a:#90682f;--bk-comp-grad-b:#fd7e14;--bk-comp-grad-c:#f6ce95;
-  --bk-tag-bg:#343a40;--bk-tag-fg:#dee2e6;--bk-star:#fd7e14;
+  --bk-comp-grad-a:#90682f;--bk-comp-grad-b:#e8590c;--bk-comp-grad-c:#f6ce95;
+  --bk-tag-bg:#343a40;--bk-tag-fg:#dee2e6;--bk-star:#e8590c;
   color:var(--bk-text);
 }
 .screens{display:flex;flex-wrap:wrap;gap:18px;max-width:1100px;margin:0 auto;}
@@ -368,7 +368,7 @@
       <span class="idb">PLN-COUNT</span>
       <span class="idb">PLN-TRAIL</span>
     </div>
-    <div class="note">Dark restates nothing: the card is <code>surface</code> (<code>#1d2125</code>) inside a <code>line</code> (<code>#495057</code>) border, the title inherits the page's text colour (<code>#dee2e6</code>), the count and labels are <code>ink-muted</code>, the pending connector <code>surface-inset</code> (<code>#343a40</code>) and the empty ring <code>ink-muted</code> on the card face. The completed marker, its connector and its label are <code>success-ink</code>, <code>#86af84</code> here (6.54:1). The gradient's end stop is <code>brand-ink</code> and flips to <code>#6fa7d9</code> while its <code>brand-fill</code> start stays the site primary; unconfigured tag chips are <code>surface-inset</code> / <code>ink</code>, and the filled star is <code>favourite</code>, <code>#fd7e14</code> in dark.</div>
+    <div class="note">Dark restates nothing: the card is <code>surface</code> (<code>#1d2125</code>) inside a <code>line</code> (<code>#495057</code>) border, the title inherits the page's text colour (<code>#dee2e6</code>), the count and labels are <code>ink-muted</code>, the pending connector <code>surface-inset</code> (<code>#343a40</code>) and the empty ring <code>ink-muted</code> on the card face. The completed marker, its connector and its label are <code>success-ink</code>, <code>#86af84</code> here (6.54:1). The gradient's end stop is <code>brand-ink</code> and flips to <code>#6fa7d9</code> while its <code>brand-fill</code> start stays the site primary; unconfigured tag chips are <code>surface-inset</code> / <code>ink</code>, and the filled star is <code>favourite</code>, <code>#e8590c</code> in dark as in light (<code>--bs-orange</code> under theme_dimensions on core's dark palette).</div>
     <div class="note">Hovering a clickable trail label tints it <code>accent</code>, <code>#6fa7d9</code> in dark (6.33:1 on the card face) and <code>#0f6cbf</code> in light — one declaration.</div>
     <div class="note">The favourite button's disc is the opaque <code>surface</code> (<code>#1d2125</code>) with the deeper 55% <code>shadow</code>, stepping to <code>surface-alt</code> on hover; the empty star is <code>ink-muted</code>, and both modes turn it <code>favourite</code> orange on hover.</div>
     <div class="note">The access pill is <code>ink</code> on <code>surface</code>, <code>#dee2e6</code> on <code>#1d2125</code> — still decorative, still <code>aria-hidden</code>, and it still lifts on card hover and <code>:focus-within</code>. Nothing is re-tuned for dark: rest and lift both read the <code>shadow</code> token, which deepens from 10% to 55% black with the host.</div>
