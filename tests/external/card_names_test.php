@@ -247,6 +247,36 @@ final class card_names_test extends advanced_testcase {
     }
 
     /**
+     * With formatstringstriptags off the names are still plain text: tags gone and entities read once, so the
+     * PARAM_TEXT fields of the response accept them.
+     */
+    public function test_names_are_plain_without_tag_stripping(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('formatstringstriptags', 0);
+        \core\di::reset_container();
+        $user = $this->seed('Plan placeholder', 'Trail placeholder', 'Card placeholder', \context_system::instance()->id);
+        // Written beside core's persistents, which would clean them: a stored name may hold markup and entities.
+        $DB->set_field('competency_plan', 'name', '<b>Aula</b> 1', ['name' => 'Plan placeholder']);
+        $DB->set_field('competency', 'shortname', '<i>Q&amp;A</i>', ['shortname' => 'Trail placeholder']);
+        $DB->set_field('competency', 'shortname', 'S&amp;T <b>Lab</b>', ['shortname' => 'Card placeholder']);
+        $DB->set_field('customfield_field', 'name', '<b>R&amp;D</b>', ['shortname' => constants::CFIELD_TAG1]);
+        $this->setUser($user);
+
+        ['plan' => $plancard, 'competency' => $compcard] = $this->fetch_cards();
+
+        $this->assertSame('Aula 1', $plancard['name']);
+        $this->assertSame(['Q&A'], array_column($plancard['trail'], 'shortname'));
+        $this->assertSame('S&T Lab', $compcard['name']);
+        $this->assertStringContainsString('Aula 1', $plancard['buttonarialabel']);
+        $this->assertStringContainsString('S&T Lab', $compcard['buttonarialabel']);
+        $this->assertSame(
+            'R&D',
+            \block_dimensions\local\dataset_provider::get_customfield_name(constants::CFIELD_TAG1, 'lp')
+        );
+    }
+
+    /**
      * The values of one attribute on every node an XPath query selects.
      *
      * @param \DOMXPath $xpath The parsed card.

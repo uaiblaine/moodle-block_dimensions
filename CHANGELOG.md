@@ -4,6 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- **Names are plain text on a site that has switched off "Remove HTML tags from all activity names"**
+  (`formatstringstriptags`; 2026100510). `format_string()` returns HTML there even with escaping off, so "R&D" was
+  drawn as "R&amp;D" and a plan or competency name with a tag failed the whole response of
+  `block_dimensions_get_block_dataset`. Names are formatted by the new `local\plaintext` helper, held by a test that
+  scans the plugin. Nothing changes with the setting on. No database changes.
+
 ### Added
 
 - **`block_dimensions\plan_cards`**, the plugin's API for another plugin: `for_user()` gives the plan cards of
