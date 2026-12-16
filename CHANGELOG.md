@@ -6,6 +6,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **Names are plain text on a site that has switched off "Remove HTML tags from all activity names"**
+  (`formatstringstriptags`; 2026100514). `format_string()` returns HTML there even with escaping off, so "R&D" was
+  drawn as "R&amp;D" and a plan or competency name with a tag failed the whole response of
+  `block_dimensions_get_block_dataset`. Names are formatted by the new `local\plaintext` helper, held by a test that
+  scans the plugin. Nothing changes with the setting on. No database changes.
 - **Tag values on the cards are plain text** (2026100513). `tag1`, `tag2` and `tags[].value` carried the select
   field's option as stored, so an option holding markup, or a `<` followed by anything but a space, failed the whole
   response of `block_dimensions_get_block_dataset` and the block did not load, and a multilang option was drawn with

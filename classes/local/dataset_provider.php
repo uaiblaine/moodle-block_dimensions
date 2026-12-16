@@ -532,15 +532,15 @@ class dataset_provider {
      * Every name this provider returns is escaped by its consumer: Mustache's double stash in the
      * card templates, escapeHtml() and textContent in filters.js, get_string() placeholders shown
      * through a double stash. format_string()'s default escaping would make that a second pass
-     * ("R&D" drawn as "R&amp;D"), so it is turned off here. Tags are still stripped under the
-     * default formatstringstriptags, which PARAM_TEXT in get_block_dataset's returns relies on.
+     * ("R&D" drawn as "R&amp;D"), so the name goes through {@see plaintext}, which also strips tags
+     * whatever formatstringstriptags says: PARAM_TEXT in get_block_dataset's returns refuses them.
      *
      * @param string $text The stored name.
      * @param \context $context The context the name belongs to, whose filters apply.
      * @return string
      */
     protected function format_plain(string $text, \context $context): string {
-        return format_string($text, true, ['context' => $context, 'escape' => false]);
+        return plaintext::format($text, $context);
     }
 
     /**
@@ -934,8 +934,8 @@ class dataset_provider {
      *
      * @param string $shortname Custom field shortname.
      * @param string $area Custom field area ('lp' for plan templates, 'competency' for competencies).
-     * @return string|null Plain-text display name (format_string() with escaping off, as
-     *     {@see format_plain()} explains), or null if not found.
+     * @return string|null Plain-text display name (not escaped, as {@see format_plain()} explains),
+     *     or null if not found.
      */
     public static function get_customfield_name(string $shortname, string $area): ?string {
         global $DB;
@@ -953,7 +953,7 @@ class dataset_provider {
         ]);
 
         return ($name !== false && $name !== null && $name !== '')
-            ? format_string($name, true, ['context' => \context_system::instance(), 'escape' => false])
+            ? plaintext::format($name, \context_system::instance())
             : null;
     }
 
