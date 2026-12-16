@@ -37,7 +37,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- **The favourite star takes its dark colour from the theme** (2026100510, D198): the star's colour token reads
+- **The favourite star takes its dark colour from the theme** (2026100511, D198): the star's colour token reads
   the family token `--dimensions-favourite` first, with `#e8590c` as its fallback, and neither dark rule (the
   activation rule and the inert OS-preference block) gives it a colour of its own any more. Under
   theme_dimensions the theme decides the dark star: core's orange under core's dark palette, the light hue under
