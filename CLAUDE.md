@@ -397,7 +397,9 @@ than quietly serving the active one. Facts worth keeping:
 - **What the drawn cards need is read before the loop.** `prefetch_plan_card_data()` batches the template
   and framework contexts and the fallback images of exactly the plans about to be drawn; a new
   per-card read belongs there, and `test_plan_cards_cost_the_same_reads_for_two_plans_and_for_six`
-  counts it. The trails stay one cache read per plan: `plan_trail_cache` has no call for many.
+  counts it, with the trails cached and cold. The trails come from `plan_trail_cache::get_many()`
+  (`local_dimensions` 2026100556, hence the dependency); when that one read fails, each card reads
+  its own trail, so a plan that cannot be read costs no other card anything.
 - **The counts are nearly free, and they count what the grid will show.** The provider already
   holds the whole plan list; the active count also needs the active plans' template display mode,
   read in one batch through `template_metadata_cache::get_metadata_for_many()`

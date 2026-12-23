@@ -523,9 +523,7 @@ class dataset_provider {
      *
      * Every card needs its trail, the context of each trail competency, the context of its template
      * when the template names a custom type, and its first competency's image when it has none of its
-     * own. Read card by card, the last three cost a few statements per plan. The trails stay one
-     * cache read per plan, and one statement per plan while cold: {@see plan_trail_cache} has no
-     * call for many plans.
+     * own. Read card by card, each costs at least one statement per plan.
      *
      * Only what is missing afterwards is read by the card itself, so a plan whose trail cannot be
      * read costs its own card the trail and no other card anything.
@@ -537,6 +535,7 @@ class dataset_provider {
         $templateids = [];
         $competencyids = [];
         $firstcompetencyids = [];
+        $this->prefetch_trails($plans);
         foreach ($plans as $plan) {
             $templateid = $plan->get('templateid') ? (int) $plan->get('templateid') : null;
             [$templatemetadata] = $this->resolve_plan_display_context($templateid);
@@ -567,6 +566,47 @@ class dataset_provider {
         if ($firstcompetencyids) {
             $this->firstcompetencymetadata += $this->fetch_bulk_competency_metadata(array_values($firstcompetencyids));
         }
+    }
+
+    /**
+     * Read the trails of the given plans together, for the ones not yet known.
+     *
+     * One read for all fails for all, so a failure is left to {@see trail_data()}, which reads each
+     * plan's trail by itself.
+     *
+     * @param array $plans The plans about to be drawn.
+     * @return void
+     */
+    protected function prefetch_trails(array $plans): void {
+        $missing = [];
+        foreach ($plans as $plan) {
+            $planid = (int) $plan->get('id');
+            if (!isset($this->trails[$planid])) {
+                $missing[$planid] = [
+                    'templateid' => $plan->get('templateid') ? (int) $plan->get('templateid') : null,
+                    'iscomplete' => (int) $plan->get('status') === plan::STATUS_COMPLETE,
+                ];
+            }
+        }
+        if (!$missing) {
+            return;
+        }
+
+        try {
+            $this->trails += $this->fetch_bulk_trails($missing);
+        } catch (\Exception $e) {
+            return;
+        }
+    }
+
+    /**
+     * Fetch the trails of several plans of the user through the cache.
+     *
+     * @param array $plans Plan id => ['templateid' => int|null, 'iscomplete' => bool].
+     * @return array The payloads of {@see plan_trail_cache::get_many()}, keyed by plan id.
+     */
+    protected function fetch_bulk_trails(array $plans): array {
+        return plan_trail_cache::get_many($this->userid, $plans);
     }
 
     /**
