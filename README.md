@@ -234,8 +234,8 @@ Built for performance
   when the learner asks for them.
 - **Cache-backed metadata**: every image, colour and tag comes from `local_dimensions`' MUC caches;
   the block performs no per-card custom field or file queries.
-- **Batched reads**: contexts, template metadata and fallback images are read once for all the cards
-  drawn, so with the trails cached a longer plan list costs no more statements.
+- **Batched reads**: contexts, template metadata, trails and fallback images are read once for all the
+  cards drawn, so a longer plan list costs no more statements.
 - **Incremental rendering**: cards enter the DOM in batches of 24 per animation frame, and a newer
   render cancels a stale one.
 - **Filtering never re-renders**: search and filters toggle the visibility of cards already drawn.
