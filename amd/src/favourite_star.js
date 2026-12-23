@@ -75,6 +75,9 @@ const fetchLabels = () => {
 /**
  * Draw a button in one state, as templates/plan_card.mustache draws it.
  *
+ * Its accessible name holds the card's name and stays: aria-pressed says the state, and the title
+ * what a press does next.
+ *
  * @param {HTMLElement} button The favourite button.
  * @param {boolean} isfavourite The state to draw.
  * @param {Array<string>} strings The add and remove labels.
@@ -84,10 +87,8 @@ const draw = (button, isfavourite, strings) => {
     if (icon) {
         icon.className = isfavourite ? 'fa fa-star dims-fav-icon-filled' : 'fa fa-star-o dims-fav-icon-empty';
     }
-    const label = isfavourite ? strings[1] : strings[0];
     button.setAttribute('aria-pressed', isfavourite ? 'true' : 'false');
-    button.setAttribute('aria-label', label);
-    button.setAttribute('title', label);
+    button.setAttribute('title', isfavourite ? strings[1] : strings[0]);
 };
 
 /**

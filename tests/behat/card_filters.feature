@@ -21,8 +21,8 @@ Feature: The block's search, favourites star and tag filters keep the cards with
     And the following config values are set as admin:
       | defaulthomepage | 1 |
 
-  # The message is scoped to the empty-state line: the results announcement, a visually hidden
-  # live region elsewhere in the block, says "No results found." whatever the empty state says.
+  # The message is scoped to the plans' own no-result line: the results announcement, a visually hidden
+  # live region elsewhere in the block, says "No results found." whatever that line says.
   Scenario: A search that matches no card says no result matched
     Given the following config values are set as admin:
       | enable_search | 1 | block_dimensions |
@@ -32,15 +32,15 @@ Feature: The block's search, favourites star and tag filters keep the cards with
     And I log in as "student1"
     # Control: with no search the learner's card is on screen and the empty state says nothing.
     And I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    And ".block_dimensions .dims-empty-state" "css_element" should not be visible
+    And ".block_dimensions [data-section-empty=plan]" "css_element" should not be visible
     When I set the field "Search plans" to "zzz"
-    Then I should see "No results found." in the ".block_dimensions .dims-empty-state" "css_element"
+    Then I should see "No results found." in the ".block_dimensions [data-section-empty=plan]" "css_element"
     And I should not see "Teaching practice"
     And I should not see "No competencies in your plans."
     # The eraser, never a cross: the plans' line holds its own search.
     When I click on "Clear text" "button" in the ".block_dimensions [data-line-type=plan]" "css_element"
     Then I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    And ".block_dimensions .dims-empty-state" "css_element" should not be visible
+    And ".block_dimensions [data-section-empty=plan]" "css_element" should not be visible
 
   # With a favourite plan the first request brings the favourite plans alone, shown under the
   # plans' pressed star with a ghost card offering the rest. The active bucket keeps that partial
@@ -86,7 +86,7 @@ Feature: The block's search, favourites star and tag filters keep the cards with
     And I set the field "Search plans" to "Field"
     # Precondition: the search has run over the completed plans before the switch; a switch made
     # before it runs would leave the search handler, not the switch, to fetch the missing plans.
-    And I should see "No results found." in the ".block_dimensions .dims-empty-state" "css_element"
+    And I should see "No results found." in the ".block_dimensions [data-section-empty=plan]" "css_element"
     When I click on ".block_dimensions [data-status-filter=active]" "css_element"
     Then I should see "Field safety" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     And the "aria-pressed" attribute of ".block_dimensions [data-fav-star=plan]" "css_element" should contain "false"
