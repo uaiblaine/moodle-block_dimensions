@@ -38,7 +38,14 @@ window.__mods['core/pending'] = function() {
     this.resolve = () => null;
 };
 window.__mods['core/templates'] = {
-    render: (name, ctx) => Promise.resolve('<div class="tpl" data-t="' + name + '">' + ctx.name + '</div>'),
+    // A card asked for whole (ctx.whole) also carries its link, its star and one trail link, with the
+    // hooks the real card templates write.
+    render: (name, ctx) => Promise.resolve('<div class="tpl" data-t="' + name + '">' + (!ctx.whole ? ctx.name
+        : '<a class="plan-card-link" href="#card-' + ctx.id + '">' + ctx.name + '</a>'
+        + '<button type="button" class="dims-fav-btn" data-fav-type="' + (name.endsWith('plan_card') ? 'plan' : 'competency')
+        + '" data-fav-id="' + ctx.id + '" aria-label="Favourite: ' + ctx.name + '" aria-pressed="' + ctx.isfavourite
+        + '" title="' + (ctx.favouritetitle || '') + '"><i></i></button>'
+        + '<a class="trail-item-link" href="#trail-' + ctx.id + '" data-trail-planid="' + ctx.id + '">T</a>') + '</div>'),
     runTemplateJS: () => {}
 };
 

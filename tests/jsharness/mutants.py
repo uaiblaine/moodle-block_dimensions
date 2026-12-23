@@ -124,13 +124,13 @@ MUTANTS = [
         ),
     ),
     mutant(
-        'no-result-reads-as-no-cards', 'filters.js', ['no-result wording'],
-        'A search hiding every card reads as a dataset with no cards at all.',
+        'no-result-reads-as-no-cards', 'filters.js', ['no-result wording', 'section result'],
+        'A section whose search hides every card says nothing.',
         lines(
-            "            empty.textContent = hasCards ? labels.resultsnonefound : labels.nocompetencies;",
+            "                line.style.display = none ? '' : 'none';",
         ),
         lines(
-            "            empty.textContent = labels.nocompetencies;",
+            "                line.style.display = 'none';",
         ),
     ),
 
@@ -191,13 +191,11 @@ MUTANTS = [
     ),
     mutant(
         'empty-line-while-a-bucket-loads', 'filters.js', ['bucket loading'],
-        'The empty-state line speaks for a bucket that has not arrived.',
+        'A bucket still loading is spoken for as if it had arrived.',
         lines(
-            "        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.",
-            "        if (!state.datasetReady || state.statusLoading) {",
+            "        if (!state.datasetReady || (type === 'plan' && state.statusLoading)) {",
         ),
         lines(
-            "        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.",
             "        if (!state.datasetReady) {",
         ),
     ),
@@ -205,13 +203,11 @@ MUTANTS = [
         'announcement-while-a-bucket-loads', 'filters.js', ['bucket loading'],
         'The results announcement counts the grid of a bucket that has not arrived.',
         lines(
-            "            // loading counts no plan: the render that follows the response announces the real count.",
-            "            if (!state.datasetReady || state.statusLoading) {",
+            "            if (state.statusLoading) {",
+            "                return;",
+            "            }",
         ),
-        lines(
-            "            // loading counts no plan: the render that follows the response announces the real count.",
-            "            if (!state.datasetReady) {",
-        ),
+        '',
     ),
     mutant(
         'stale-bucket-response-applied', 'filters.js', ['retry'],
@@ -345,24 +341,23 @@ MUTANTS = [
         'empty-line-before-the-first-dataset', 'filters.js', ['before the first dataset'],
         'A search typed before the first dataset shows the empty-state line.',
         lines(
-            "        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.",
-            "        if (!state.datasetReady || state.statusLoading) {",
+            "        // Nothing is known before the session's first dataset arrives: the loading line stands in until then.",
+            "        if (!state.datasetReady) {",
+            "            return;",
+            "        }",
         ),
         lines(
-            "        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.",
-            "        if (state.statusLoading) {",
+            "        // Nothing is known before the session's first dataset arrives: the loading line stands in until then.",
         ),
     ),
     mutant(
         'announcement-before-the-first-dataset', 'filters.js', ['before the first dataset'],
         'A search typed before the first dataset announces a result.',
         lines(
-            "            // loading counts no plan: the render that follows the response announces the real count.",
-            "            if (!state.datasetReady || state.statusLoading) {",
+            "        if (!state.datasetReady || (type === 'plan' && state.statusLoading)) {",
         ),
         lines(
-            "            // loading counts no plan: the render that follows the response announces the real count.",
-            "            if (state.statusLoading) {",
+            "        if (type === 'plan' && state.statusLoading) {",
         ),
     ),
 
@@ -653,55 +648,44 @@ MUTANTS = [
     # No "no result" while a pending load can still add cards.
     mutant(
         'empty-line-ignores-pending-loads', 'filters.js', ['pending load holds no-result'],
-        'The empty-state line says no result while a load on its way can still add cards.',
+        'A section says no result while a load on its way can still add its cards.',
         lines(
-            "            if (!canClaimNoResult(container, state)) {",
-            "                return;",
-            "            }",
-            "            // When the search or a filter hides every card, the cards exist: say no result matched.",
+            "                    && canClaimNoResult(container, state, type);",
+            "                line.style.display = none ? '' : 'none';",
         ),
         lines(
-            "            if (!canClaimNoResult(container, state) && !groupLoadCanAddCards(state)) {",
-            "                return;",
-            "            }",
-            "            // When the search or a filter hides every card, the cards exist: say no result matched.",
+            "                    && (canClaimNoResult(container, state, type) || groupLoadCanAddCards(state, type));",
+            "                line.style.display = none ? '' : 'none';",
         ),
     ),
     mutant(
         'announcement-ignores-pending-loads', 'filters.js', ['pending load holds no-result'],
         'The results announcement says no result while a load on its way can still add cards.',
         lines(
-            "                if (!canClaimNoResult(container, state)) {",
-            "                    return;",
-            "                }",
-            "                message = labels.resultsnonefound || '';",
+            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type))) {",
         ),
         lines(
-            "                if (!canClaimNoResult(container, state) && !groupLoadCanAddCards(state)) {",
-            "                    return;",
-            "                }",
-            "                message = labels.resultsnonefound || '';",
+            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type) || groupLoadCanAddCards(state, type))) {",
         ),
     ),
     mutant(
         'pending-plans-hold-every-bucket', 'filters.js', ['pending load holds no-result'],
         'Active plans on their way hold the no-result line of a bucket they cannot reach.',
         lines(
-            "            || (!!state.groupRequests.plan && state.planStatus === 'active');",
+            "        return !!state.groupRequests[type] && (type !== 'plan' || state.planStatus === 'active');",
         ),
         lines(
-            "            || !!state.groupRequests.plan;",
+            "        return !!state.groupRequests[type];",
         ),
     ),
     mutant(
         'pending-competencies-hold-nothing', 'filters.js', ['pending load holds no-result'],
         'Competency cards on their way do not hold the no-result line.',
         lines(
-            "        return !!state.groupRequests.competency",
-            "            || (!!state.groupRequests.plan && state.planStatus === 'active');",
+            "        return !!state.groupRequests[type] && (type !== 'plan' || state.planStatus === 'active');",
         ),
         lines(
-            "        return (!!state.groupRequests.plan && state.planStatus === 'active');",
+            "        return !!state.groupRequests[type] && type === 'plan' && state.planStatus === 'active';",
         ),
     ),
     mutant(
@@ -789,46 +773,30 @@ MUTANTS = [
         'no-result-claimed-under-a-ghost-card', 'filters.js', ['ghost card holds no-result'],
         'canClaimNoResult() ignores a ghost card offering more items.',
         lines(
-            "        const ghostCard = container.querySelector('.dims-ghost-card');",
-            "        if (ghostCard && ghostCard.style.display !== 'none') {",
+            "        if (container.querySelector('.dims-ghost-card[data-ghost-type=\"' + type + '\"]')) {",
             "            return false;",
             "        }",
-            "        return !groupLoadCanAddCards(state);",
         ),
-        lines(
-            "        return !groupLoadCanAddCards(state);",
-        ),
+        '',
     ),
     mutant(
         'empty-line-ignores-the-ghost-card', 'filters.js', ['ghost card holds no-result'],
-        'The empty-state line says no result while a ghost card offers more items.',
+        'A section says no result while its ghost card offers more items.',
         lines(
-            "            if (!canClaimNoResult(container, state)) {",
-            "                return;",
-            "            }",
-            "            // When the search or a filter hides every card, the cards exist: say no result matched.",
+            "                    && canClaimNoResult(container, state, type);",
         ),
         lines(
-            "            if (groupLoadCanAddCards(state)) {",
-            "                return;",
-            "            }",
-            "            // When the search or a filter hides every card, the cards exist: say no result matched.",
+            "                    && !groupLoadCanAddCards(state, type);",
         ),
     ),
     mutant(
         'announcement-ignores-the-ghost-card', 'filters.js', ['ghost card holds no-result'],
         'The results announcement says no result while a ghost card offers more items.',
         lines(
-            "                if (!canClaimNoResult(container, state)) {",
-            "                    return;",
-            "                }",
-            "                message = labels.resultsnonefound || '';",
+            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type))) {",
         ),
         lines(
-            "                if (groupLoadCanAddCards(state)) {",
-            "                    return;",
-            "                }",
-            "                message = labels.resultsnonefound || '';",
+            "                if (TYPES.some((type) => groupLoadCanAddCards(state, type))) {",
         ),
     ),
 
@@ -941,6 +909,168 @@ MUTANTS = [
         ),
         lines(
             "                parts.clearall.hidden = chips.length < 1;",
+        ),
+    ),
+
+    # The line of a section with no result, and its way out.
+    mutant(
+        'section-line-answers-for-the-block', 'filters.js', ['section result'],
+        'A section says nothing while the other one still shows cards.',
+        lines(
+            "                const none = cardsOf(state.rawDataset, type).length > 0",
+            "                    && cardsOf(state.filteredDataset, type).length === 0",
+        ),
+        lines(
+            "                const none = cardsOf(state.rawDataset, type).length > 0",
+            "                    && TYPES.every((other) => cardsOf(state.filteredDataset, other).length === 0)",
+        ),
+    ),
+    mutant(
+        'section-line-without-cards', 'filters.js', ['no-result wording'],
+        'A dataset with no card at all reads as a search that matched nothing.',
+        lines(
+            "                const none = cardsOf(state.rawDataset, type).length > 0",
+            "                    && cardsOf(state.filteredDataset, type).length === 0",
+        ),
+        lines(
+            "                const none = cardsOf(state.filteredDataset, type).length === 0",
+        ),
+    ),
+    mutant(
+        'section-clear-does-nothing', 'filters.js', ['section result'],
+        '"Clear filters" under a section with no result clears nothing.',
+        lines(
+            "            sectionLine.clearAll();",
+        ),
+        lines(
+            "            sectionLine.repaint();",
+        ),
+    ),
+    mutant(
+        'section-line-outlives-a-retry', 'filters.js', ['section result'],
+        'A retry leaves the line of the session it replaces on screen.',
+        lines(
+            "        container.querySelectorAll('.dims-section-header, .dims-section-empty, .dims-empty-state').forEach((element) => {",
+        ),
+        lines(
+            "        container.querySelectorAll('.dims-section-header, .dims-empty-state').forEach((element) => {",
+        ),
+    ),
+
+    # Where the focus goes when its control leaves.
+    mutant(
+        'star-of-a-card-that-left', 'filters.js', ['favourite focus'],
+        'Removing a favourite under the favourites star drops the focus with the card.',
+        lines(
+            "                    focusNeighbourStar(container, btn, itemtype);",
+        ),
+        lines(
+            "                    // Nowhere.",
+        ),
+    ),
+    mutant(
+        'star-focus-without-the-focus', 'filters.js', ['favourite focus'],
+        'A press that did not hold the focus moves it.',
+        lines(
+            "                const focused = document.activeElement === btn;",
+        ),
+        lines(
+            "                const focused = true;",
+        ),
+    ),
+    mutant(
+        'star-focus-forgets-the-one-before', 'filters.js', ['favourite focus'],
+        'From the last card, the focus does not go to the one before.',
+        lines(
+            "        const item = next || items[items.length - 1];",
+        ),
+        lines(
+            "        const item = next;",
+        ),
+    ),
+    mutant(
+        'last-favourite-drops-the-focus', 'filters.js', ['favourite focus'],
+        'Removing the last favourite redraws the list and drops the focus.',
+        lines(
+            "                        state.focusRequest = {type: itemtype, star: String(itemid)};",
+        ),
+        lines(
+            "                        state.focusRequest = null;",
+        ),
+    ),
+    mutant(
+        'ghost-card-drops-the-focus', 'filters.js', ['ghost focus'],
+        'The ghost card goes and takes the focus with it.',
+        lines(
+            "            syncLines(container, state);",
+            "            settleFocusRequest(container, state);",
+        ),
+        lines(
+            "            syncLines(container, state);",
+        ),
+    ),
+    mutant(
+        'ghost-focus-on-a-known-card', 'filters.js', ['ghost focus'],
+        'The focus goes to a card that was already on screen, not to the first one brought.',
+        lines(
+            "                        known: visibleItems(container, ghostType).map((item) => item.dataset.cardId)",
+        ),
+        lines(
+            "                        known: []",
+        ),
+    ),
+    mutant(
+        'ghost-focus-taken-from-the-reader', 'filters.js', ['ghost focus'],
+        'A reader who moved on while the cards loaded has the focus taken away.',
+        lines(
+            "        if (document.activeElement && document.activeElement !== document.body) {",
+            "            return;",
+            "        }",
+        ),
+        '',
+    ),
+    mutant(
+        'failed-load-keeps-the-focus-request', 'filters.js', ['ghost focus'],
+        'After a failed load, a later render moves a focus nobody asked for.',
+        lines(
+            "                updateEmptyState(container, state, options.labels);",
+            "                settleFocusRequest(container, state);",
+        ),
+        lines(
+            "                updateEmptyState(container, state, options.labels);",
+        ),
+    ),
+
+    # The star's name, and a trail link pressed with a key.
+    mutant(
+        'star-name-follows-the-state', 'filters.js', ['favourite name'],
+        'The star is renamed with its state, losing the name of its card.',
+        lines(
+            "            btn.setAttribute('title', title);",
+        ),
+        lines(
+            "            btn.setAttribute('title', title);",
+            "            btn.setAttribute('aria-label', title);",
+        ),
+    ),
+    mutant(
+        'star-title-lost-on-a-redraw', 'filters.js', ['favourite name'],
+        'A card drawn again says what a press did before, not what it does now.',
+        lines(
+            "                    cards[i].favouritetitle = title;",
+        ),
+        lines(
+            "                    cards[i].favouritetitle = '';",
+        ),
+    ),
+    mutant(
+        'trail-link-key-taken-over', 'filters.js', ['trail link'],
+        'A trail link pressed with a key navigates this page instead of a new tab.',
+        lines(
+            "                    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {",
+        ),
+        lines(
+            "                    if (e.ctrlKey && e.metaKey && e.shiftKey && e.altKey) {",
         ),
     ),
 ]

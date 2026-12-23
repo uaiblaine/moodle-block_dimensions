@@ -38,8 +38,9 @@ database tables of its own**; the only rows it writes are core favourites.
     context.
   - `block_dimensions_set_return_context` (write): stores a return-to-plan URL in a session
     cache for the floating button of `local_dimensions`. The plan is read with
-    `api::read_plan()`, which enforces core's plan permission, and the feature is gated by a
-    `local_dimensions` setting. A non-zero `courseid` must be one of the plan's courses
+    `api::read_plan()`, which enforces core's plan permission; a plan that is not the caller's own
+    then stores nothing (`success` false), since core also lets a reviewer read it. The feature is
+    gated by a `local_dimensions` setting. A non-zero `courseid` must be one of the plan's courses
     (`template_course_cache::get_courses_for_plan()`), the set the `courseid` 0 branch stores.
 - One page script, `index.php`, behind the `enable_page` setting (off by default) and core
   competencies being enabled (`output\page::is_enabled()`): `require_login(null, false)`, a guest

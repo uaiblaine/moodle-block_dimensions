@@ -610,7 +610,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     }
 
     /**
-     * Whether a group load on its way can still add cards to the grid on screen.
+     * Whether a group load on its way can still add cards to a section's grid.
      *
      * Competency cards are shown whichever bucket is on screen. The plan cards a group load fetches
      * are the active bucket's (see loadGroupDataset()), so they reach the grid only while it shows
@@ -618,33 +618,66 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * and the render that follows the response says what was found.
      *
      * @param {Object} state Application state.
+     * @param {string} type 'plan' or 'competency'.
      * @return {boolean}
      */
-    function groupLoadCanAddCards(state) {
-        return !!state.groupRequests.competency
-            || (!!state.groupRequests.plan && state.planStatus === 'active');
+    function groupLoadCanAddCards(state, type) {
+        return !!state.groupRequests[type] && (type !== 'plan' || state.planStatus === 'active');
     }
 
     /**
-     * Whether the block may say that no card matched.
+     * Whether a section may say that no card matched.
      *
-     * Not while a ghost card offers more items to load, nor while a load on its way can still add
-     * cards (see groupLoadCanAddCards()). The visible empty line and the results announcement both
-     * ask here, so they cannot disagree.
+     * Not before the session's first dataset, nor while its status bucket is loading, a ghost card
+     * offers more of its items, or a load on its way can still add cards (see
+     * groupLoadCanAddCards()). The visible lines and the results announcement all ask here, so they
+     * cannot disagree.
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
+     * @param {string} type 'plan' or 'competency'.
      * @return {boolean}
      */
-    function canClaimNoResult(container, state) {
-        const ghostCard = container.querySelector('.dims-ghost-card');
-        if (ghostCard && ghostCard.style.display !== 'none') {
+    function canClaimNoResult(container, state, type) {
+        if (!state.datasetReady || (type === 'plan' && state.statusLoading)) {
             return false;
         }
-        return !groupLoadCanAddCards(state);
+        if (container.querySelector('.dims-ghost-card[data-ghost-type="' + type + '"]')) {
+            return false;
+        }
+        return !groupLoadCanAddCards(state, type);
     }
 
+    /**
+     * The cards of one section in a dataset.
+     *
+     * @param {Object} dataset state.rawDataset or state.filteredDataset.
+     * @param {string} type 'plan' or 'competency'.
+     * @return {Array}
+     */
+    function cardsOf(dataset, type) {
+        return type === 'plan' ? dataset.plancards : dataset.competencycards;
+    }
+
+    /**
+     * Say why there is nothing to see: a section whose search or tags hide every card says so under
+     * its own heading, with the way out; a block with no card at all says so once.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {Object} state Application state.
+     * @param {Object} labels Localized labels.
+     */
     function updateEmptyState(container, state, labels) {
+        TYPES.forEach((type) => {
+            const line = container.querySelector('[data-section-empty="' + type + '"]');
+            if (line) {
+                const none = cardsOf(state.rawDataset, type).length > 0
+                    && cardsOf(state.filteredDataset, type).length === 0
+                    && canClaimNoResult(container, state, type);
+                line.style.display = none ? '' : 'none';
+            }
+        });
+
         const empty = container.querySelector('.dims-empty-state');
         if (!empty) {
             return;
@@ -652,9 +685,8 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
 
         empty.style.display = 'none';
 
-        // Nothing is known before the session's first dataset arrives, and a bucket still loading
-        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.
-        if (!state.datasetReady || state.statusLoading) {
+        // Nothing is known before the session's first dataset arrives: the loading line stands in until then.
+        if (!state.datasetReady) {
             return;
         }
 
@@ -664,13 +696,8 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
             return;
         }
 
-        if (!state.filteredDataset.plancards.length && !state.filteredDataset.competencycards.length) {
-            if (!canClaimNoResult(container, state)) {
-                return;
-            }
-            // When the search or a filter hides every card, the cards exist: say no result matched.
-            const hasCards = state.rawDataset.plancards.length > 0 || state.rawDataset.competencycards.length > 0;
-            empty.textContent = hasCards ? labels.resultsnonefound : labels.nocompetencies;
+        if (TYPES.every((type) => !cardsOf(state.rawDataset, type).length && canClaimNoResult(container, state, type))) {
+            empty.textContent = labels.nocompetencies;
             empty.style.display = '';
         }
     }
@@ -796,17 +823,17 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         }
         clearTimeout(resultsAnnounceTimers.get(container));
         resultsAnnounceTimers.set(container, setTimeout(function() {
-            // Nothing is counted before the first dataset arrives, and the grid of a bucket still
-            // loading counts no plan: the render that follows the response announces the real count.
-            if (!state.datasetReady || state.statusLoading) {
+            // The grid of a bucket still loading counts no plan: the render that follows the response
+            // announces the real count. Before the first dataset both counts are zero; see canClaimNoResult().
+            if (state.statusLoading) {
                 return;
             }
             const planCount = state.filteredDataset.plancards.length;
             const compCount = state.filteredDataset.competencycards.length;
             let message;
             if (planCount === 0 && compCount === 0) {
-                // The announcement follows the same rule as the visible line.
-                if (!canClaimNoResult(container, state)) {
+                // The announcement speaks for the whole block, so both sections must have a result.
+                if (!TYPES.every((type) => canClaimNoResult(container, state, type))) {
                     return;
                 }
                 message = labels.resultsnonefound || '';
@@ -903,6 +930,104 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     }
 
     /**
+     * The cards of a section on screen, without the ghost card and the skeleton.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {string} type 'plan' or 'competency'.
+     * @return {Array<HTMLElement>}
+     */
+    function visibleItems(container, type) {
+        return Array.from(container.querySelectorAll('[data-cards-type="' + type + '"] > li[data-card-id]'))
+            .filter((item) => item.style.display !== 'none');
+    }
+
+    /**
+     * Empty a section that shows no result: its line's own "Clear all", which also takes the focus to
+     * the search, since the button pressed goes with the message it sits in.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {string} type 'plan' or 'competency'.
+     */
+    function clearSection(container, type) {
+        const sectionLine = (LINES.get(container) || {})[type];
+        if (sectionLine) {
+            sectionLine.clearAll();
+        }
+    }
+
+    /**
+     * The link a card opens with.
+     *
+     * @param {HTMLElement} item The card's list item.
+     * @return {HTMLElement|null}
+     */
+    function cardLink(item) {
+        return item.querySelector('.plan-card-link, .competency-card-link') || item.querySelector('a[href]');
+    }
+
+    /**
+     * Take the focus off a star whose card has just left the favourites view (WCAG 2.4.3).
+     *
+     * To the star of the next card on screen, else of the one before, so a reader can go on removing
+     * favourites; with none left, to the section's own star, else to the block.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {HTMLElement} btn The star that was pressed, its card now hidden.
+     * @param {string} type 'plan' or 'competency'.
+     */
+    function focusNeighbourStar(container, btn, type) {
+        const gone = btn.closest('li[data-card-id]');
+        const siblings = Array.from(gone.parentNode.children);
+        const items = visibleItems(container, type).filter((item) => item.querySelector('.dims-fav-btn'));
+        const next = items.find((item) => siblings.indexOf(item) > siblings.indexOf(gone));
+        const item = next || items[items.length - 1];
+        const lineStar = container.querySelector('[data-fav-star="' + type + '"]');
+        if (item) {
+            item.querySelector('.dims-fav-btn').focus({preventScroll: true});
+        } else if (lineStar && !lineStar.hidden) {
+            lineStar.focus({preventScroll: true});
+        } else {
+            focusBlock(container);
+        }
+    }
+
+    /**
+     * Give the focus back once the list that took its control away is drawn (WCAG 2.4.3).
+     *
+     * state.focusRequest names the section and either the card whose star had the focus or the
+     * cards that were on screen when the ghost card was pressed, in which case the first card it
+     * brought takes the focus. It waits for the section's load, and is dropped when the reader has
+     * moved the focus elsewhere meanwhile or still holds it.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {Object} state Application state.
+     */
+    function settleFocusRequest(container, state) {
+        const request = state.focusRequest;
+        if (!request || state.groupRequests[request.type]) {
+            return;
+        }
+        state.focusRequest = null;
+        if (document.activeElement && document.activeElement !== document.body) {
+            return;
+        }
+        const items = visibleItems(container, request.type);
+        let target = null;
+        if (request.star) {
+            const item = items.find((candidate) => candidate.dataset.cardId === request.star);
+            target = item ? item.querySelector('.dims-fav-btn') : null;
+        }
+        if (!target && items.length) {
+            target = cardLink(items.find((item) => !(request.known || []).includes(item.dataset.cardId)) || items[0]);
+        }
+        if (target) {
+            target.focus({preventScroll: true});
+        } else {
+            focusBlock(container);
+        }
+    }
+
+    /**
      * Toggle favourite state for a card via AJAX.
      *
      * @param {HTMLElement} btn The favourite button that was clicked.
@@ -942,20 +1067,19 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 }
             }
 
-            // Update aria-label, aria-pressed, and title.
-            const label = nowFav ? options.labels.removefromfavourites : options.labels.addtofavourites;
-            btn.setAttribute('aria-label', label);
+            // The accessible name holds the card's name and stays; aria-pressed says the state, and the
+            // title what a press does next (WCAG 4.1.2).
+            const title = nowFav ? options.labels.removefromfavourites : options.labels.addtofavourites;
             btn.setAttribute('aria-pressed', nowFav ? 'true' : 'false');
-            btn.setAttribute('title', label);
+            btn.setAttribute('title', title);
 
             // Update the card data too: a card redrawn from it later (a bucket round trip) must carry the
-            // label that matches its state (WCAG 4.1.2).
+            // title that matches its state.
             const cards = itemtype === 'plan' ? state.rawDataset.plancards : state.rawDataset.competencycards;
             for (let i = 0; i < cards.length; i++) {
                 if (cards[i].id === itemid) {
                     cards[i].isfavourite = nowFav;
-                    cards[i].favouritearialabel = label;
-                    cards[i].favouritetitle = label;
+                    cards[i].favouritetitle = title;
                     break;
                 }
             }
@@ -971,6 +1095,10 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
             if (state.favouriteFilterActive[itemtype] && typeFavCount === 0) {
                 state.favouriteFilterActive[itemtype] = false;
                 if (!state.fullDatasetLoaded[itemtype] && typeHasNonFavs) {
+                    if (document.activeElement === btn) {
+                        // The whole list is drawn again, this star with it.
+                        state.focusRequest = {type: itemtype, star: String(itemid)};
+                    }
                     loadGroupDataset(container, state, options, itemtype);
                     return null;
                 }
@@ -978,10 +1106,13 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
 
             // If favourite filter is active, re-apply visibility.
             if (state.favouriteFilterActive[itemtype]) {
+                const focused = document.activeElement === btn;
                 applyFilters(state);
-                applyVisibility(container, itemtype,
-                    itemtype === 'plan' ? state.filteredDataset.plancards : state.filteredDataset.competencycards);
+                applyVisibility(container, itemtype, cardsOf(state.filteredDataset, itemtype));
                 updateEmptyState(container, state, options.labels);
+                if (focused && !visibleItems(container, itemtype).some((item) => item.contains(btn))) {
+                    focusNeighbourStar(container, btn, itemtype);
+                }
             }
 
             rerender(container, state, options);
@@ -1044,6 +1175,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
             announceResults(container, state, options.labels);
             // The cards are drawn now, so the suggestions can offer them.
             syncLines(container, state);
+            settleFocusRequest(container, state);
             return null;
         }).catch(() => {
             showError(container, options.labels.loaderror);
@@ -1380,6 +1512,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 showError(container, options.labels.loaderror);
                 // No render follows a failure: the empty-state line held for this load is settled here.
                 updateEmptyState(container, state, options.labels);
+                settleFocusRequest(container, state);
             });
 
         if (loadPlans) {
@@ -1638,7 +1771,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                     })).filter((item) => !!item.element);
                 },
                 openItem: (element) => {
-                    const link = element.querySelector('.plan-card-link, .competency-card-link') || element.querySelector('a[href]');
+                    const link = cardLink(element);
                     if (link) {
                         link.focus();
                     }
@@ -1683,6 +1816,15 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
             if (trailLink) {
                 const planid = parseInt(trailLink.dataset.trailPlanid, 10);
                 if (planid) {
+                    const request = {
+                        methodname: 'block_dimensions_set_return_context',
+                        args: {planid: planid, courseid: 0}
+                    };
+                    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {
+                        // The reader asked for a new tab, a new window or a download: that stays the browser's.
+                        Ajax.call([request])[0].catch(() => null);
+                        return;
+                    }
                     e.preventDefault();
                     e.stopPropagation();
                     const href = trailLink.href;
@@ -1693,10 +1835,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                             window.location.href = href;
                         }
                     };
-                    Ajax.call([{
-                        methodname: 'block_dimensions_set_return_context',
-                        args: {planid: planid, courseid: 0}
-                    }])[0].then(navigate).catch(navigate);
+                    Ajax.call([request])[0].then(navigate).catch(navigate);
                     // Fallback: navigate after 1.5s even if WS is slow.
                     setTimeout(navigate, 1500);
                 }
@@ -1722,6 +1861,14 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 return;
             }
 
+            // Handle "Clear filters" under a section with no result.
+            const sectionClear = e.target.closest('[data-empty-clear]');
+            if (sectionClear) {
+                e.preventDefault();
+                clearSection(container, sectionClear.dataset.emptyClear);
+                return;
+            }
+
             // Handle favourite toggle button clicks.
             const favBtn = e.target.closest('.dims-fav-btn');
             if (favBtn && state.favouritesEnabled) {
@@ -1736,6 +1883,13 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
             if (ghostCard) {
                 e.preventDefault();
                 const ghostType = ghostCard.dataset.ghostType || null;
+                if (ghostType && ghostCard.contains(document.activeElement)) {
+                    // The render that follows takes the ghost card away.
+                    state.focusRequest = {
+                        type: ghostType,
+                        known: visibleItems(container, ghostType).map((item) => item.dataset.cardId)
+                    };
+                }
                 showAllItems(container, state, options, ghostType);
                 return;
             }
@@ -1834,7 +1988,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         syncLines(container, state);
         clearStatusSkeleton(container, state, labels);
         resetRenderedState(container, state);
-        container.querySelectorAll('.dims-section-header, .dims-empty-state').forEach((element) => {
+        container.querySelectorAll('.dims-section-header, .dims-section-empty, .dims-empty-state').forEach((element) => {
             element.style.display = 'none';
         });
     }

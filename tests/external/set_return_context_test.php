@@ -161,6 +161,45 @@ final class set_return_context_test extends advanced_testcase {
     }
 
     /**
+     * Reading somebody else's plan is not returning to it: a reviewer stores nothing.
+     *
+     * Core lets a holder of moodle/competency:planview read the plan, so api::read_plan() accepts
+     * the call; the return button is about the plan's own learner, as on local_dimensions' plan and
+     * competency pages. The precondition proves that reading is allowed, so only the owner check
+     * can be what stores nothing, and the owner's same call is the control.
+     */
+    public function test_execute_stores_nothing_for_a_plan_the_caller_only_reviews(): void {
+        $this->resetAfterTest();
+        set_config('enablereturnbutton', 1, 'local_dimensions');
+
+        $owner = $this->getDataGenerator()->create_user();
+        $reviewer = $this->getDataGenerator()->create_user();
+        $course = $this->getDataGenerator()->create_course();
+        $templateid = $this->create_template_with_linked_courses([(int) $course->id]);
+        $planid = $this->create_owned_plan((int) $owner->id, $templateid);
+        $roleid = $this->getDataGenerator()->create_role();
+        $ownercontext = \context_user::instance((int) $owner->id);
+        assign_capability('moodle/competency:planview', CAP_ALLOW, $roleid, $ownercontext->id);
+        role_assign($roleid, (int) $reviewer->id, $ownercontext->id);
+
+        $this->setUser($reviewer);
+        $this->assertTrue((new plan($planid))->can_read(), 'the reviewer must be able to read the plan');
+        foreach ([(int) $course->id, 0] as $courseid) {
+            $response = $this->call($planid, $courseid);
+            $this->assertFalse($response['error'], $response['exception']->message ?? '');
+            $this->assertFalse($response['data']['success']);
+            $this->assertNull(helper::get_return_context_for_course((int) $course->id));
+        }
+
+        // Control: the plan's own learner stores it with the same call.
+        $this->setUser($owner);
+        $control = $this->call($planid, (int) $course->id);
+        $this->assertFalse($control['error'], $control['exception']->message ?? '');
+        $this->assertTrue($control['data']['success']);
+        $this->assertNotNull(helper::get_return_context_for_course((int) $course->id));
+    }
+
+    /**
      * With the return-button feature off, the call reports failure and stores nothing; the same
      * call with the feature on (the control) reports success and does store.
      */
