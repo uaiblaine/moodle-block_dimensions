@@ -378,11 +378,52 @@ final class filter_line_source_test extends \basic_testcase {
     }
 
     /**
+     * A press that leaves the search folds it with its click, never under the pointer.
+     *
+     * Folding brings the chips row in and moves the cards, and a browser sends the click to what the press
+     * and the release have in common: folded at once, a press near a card's edge lost its click. The
+     * suggestions close at once, since they lie over the page. The behaviour is the harness's "press fold".
+     *
+     * Changes that must make it fail: the press outside or the focus leaving folding at once; the release
+     * ending the press; a wait shorter than a touch browser's double tap; contextmenu, pointercancel or Tab
+     * no longer ending it; a waiting fold kept when the search opens again.
+     *
+     * @return void
+     */
+    public function test_a_press_that_leaves_the_search_folds_it_with_its_click(): void {
+        $this->assertMatchesRegularExpression(
+            '~closeList\(\);\s*press\.after\(\(\) => closeSearch\(false\)\);~',
+            $this->body('leaveSearch')
+        );
+        $listen = $this->body('listenSearch');
+        $focusout = substr($listen, (int) strpos($listen, "line.addEventListener('focusout'"));
+        $this->assertStringContainsString('leaveSearch();', $focusout, 'the focus leaving the line');
+        $this->assertStringNotContainsString('closeSearch(', $focusout);
+        $layers = $this->body('listenLayers');
+        $this->assertStringContainsString('leaveSearch();', $layers, 'the press outside');
+        $this->assertStringNotContainsString('closeSearch(', $layers);
+        $this->assertStringContainsString('press.forget();', $this->body('openSearch'));
+
+        $press = $this->body('followPress');
+        $this->assertMatchesRegularExpression('~if \(!pressed\) \{\s*change\(\);\s*return;~', $press);
+        $this->assertStringContainsString('timer = window.setTimeout(end, CLICK_WAIT);', $this->body('released'));
+        $this->assertStringContainsString("document.addEventListener('pointerup', released, true);", $press);
+        $this->assertStringContainsString('const CLICK_WAIT = 400;', $this->source());
+        $this->assertMatchesRegularExpression(
+            "~\['click', 'contextmenu', 'pointercancel'\]\.forEach\(\(name\) => \{\s*"
+                . "document\.addEventListener\(name, end, true\);~",
+            $press
+        );
+        $this->assertMatchesRegularExpression("~if \(event\.key === 'Tab'\) \{\s*end\(\);~", $press);
+    }
+
+    /**
      * The chips row: a chip per tag filter in force, the text's chip only while the field is folded away,
      * "Clear all" from two; the row reveals a half-hidden chip and fades a hidden side.
      *
      * Changes that must make it fail: the text's chip drawn beside a visible field; "Clear all" from
-     * one; a chip without its cross; the reveal on pointerdown or missing on focus; the fades not
+     * one; a chip without its cross; a chip drawn as a new button on every paint, or found again by its
+     * words alone, which two filters may share; the reveal on pointerdown or missing on focus; the fades not
      * following the scroll.
      *
      * @return void
@@ -391,6 +432,12 @@ final class filter_line_source_test extends \basic_testcase {
         $paint = $this->body('paintChips');
         $this->assertStringContainsString("if (term !== '' && state.folded && !state.searching) {", $paint);
         $this->assertStringContainsString('(hooks.chips() || []).forEach((entry) => {', $paint);
+        // A fold that waited for a chip's press paints the row before its handler: the button must be the same one.
+        $this->assertStringContainsString(
+            'const before = state.chips.find((entry) => entry.key === key && entry.label === label);',
+            $paint
+        );
+        $this->assertStringContainsString('chip: before ? before.chip : chipOf(label)', $paint);
         $this->assertStringContainsString('parts.clearall.hidden = chips.length < 2;', $paint);
         $this->assertStringContainsString('parts.chips.hidden = chips.length === 0;', $paint);
         $this->assertStringContainsString("cross.className = 'fa fa-times';", $this->body('chipOf'), 'A chip has a cross.');
@@ -408,6 +455,7 @@ final class filter_line_source_test extends \basic_testcase {
         // The chips are the panel's tag filters in force, each released alone.
         $arm = $this->declared('filters', 'armLines');
         $this->assertStringContainsString('.filter((group) => !!state.activeFilters[group.field])', $arm);
+        $this->assertStringContainsString('key: group.field,', $arm);
     }
 
     /**
