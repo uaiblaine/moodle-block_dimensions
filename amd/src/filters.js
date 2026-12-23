@@ -529,46 +529,32 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * One ghost card per card type (plan/competency), each with its own count.
      */
     function renderGhostCards(container, state, labels) {
-        // Remove any existing ghost cards.
+        // A ghost card drawn again keeps the focus it had.
+        const held = document.activeElement && document.activeElement.closest('.dims-ghost-card');
+        const heldType = held && container.contains(held) ? held.dataset.ghostType : null;
         container.querySelectorAll('.dims-ghost-card').forEach(el => el.remove());
 
         if (!state.favouritesEnabled) {
             return;
         }
 
-        // Ghost card for plans — show when fav filter is active and there are hidden items.
-        if (state.favouriteFilterActive.plan) {
-            let planRemaining;
-            if (!state.fullDatasetLoaded.plan && state.hasnonfavouriteplans) {
-                // Phase-1: not all data loaded yet.
-                planRemaining = state.totalplans - state.rawDataset.plancards.length;
-            } else {
-                // Full dataset loaded: count non-favourite plans hidden by fav filter.
-                planRemaining = state.totalplans - state.favouriteCountPlan;
+        TYPES.forEach((type) => {
+            const list = container.querySelector('[data-cards-type="' + type + '"]');
+            if (!list || !state.favouriteFilterActive[type]) {
+                return;
             }
-            if (planRemaining > 0) {
-                const planList = container.querySelector('[data-cards-type="plan"]');
-                if (planList) {
-                    appendGhostCardTo(planList, planRemaining, labels, 'plan');
+            // Counted from the favourites, never from the cards loaded: a card whose star was released is
+            // still loaded, and the ghost card brings it back too.
+            const remaining = type === 'plan'
+                ? state.totalplans - state.favouriteCountPlan
+                : state.totalcompetencies - state.favouriteCountCompetency;
+            if (remaining > 0) {
+                appendGhostCardTo(list, remaining, labels, type);
+                if (heldType === type) {
+                    list.querySelector('.dims-ghost-card button').focus({preventScroll: true});
                 }
             }
-        }
-
-        // Ghost card for competencies — same logic.
-        if (state.favouriteFilterActive.competency) {
-            let compRemaining;
-            if (!state.fullDatasetLoaded.competency && state.hasnonfavouritecompetencies) {
-                compRemaining = state.totalcompetencies - state.rawDataset.competencycards.length;
-            } else {
-                compRemaining = state.totalcompetencies - state.favouriteCountCompetency;
-            }
-            if (compRemaining > 0) {
-                const compList = container.querySelector('[data-cards-type="competency"]');
-                if (compList) {
-                    appendGhostCardTo(compList, compRemaining, labels, 'competency');
-                }
-            }
-        }
+        });
     }
 
     function appendGhostCardTo(list, remainingCount, labels, type) {
@@ -1757,6 +1743,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 chips: () => tagGroups(state, type, cards(false))
                     .filter((group) => !!state.activeFilters[group.field])
                     .map((group) => ({
+                        key: group.field,
                         label: state.activeFilters[group.field],
                         release: () => {
                             state.activeFilters[group.field] = '';

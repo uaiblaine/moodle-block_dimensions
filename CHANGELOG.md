@@ -6,6 +6,22 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The trails of the plan cards are read together** (2026100516). While they were not cached, each plan cost one
+  statement; now one statement reads all the plans of a kind (completed, based on a template, or neither). It needs
+  `local_dimensions` 2026100556, which the block now requires. No database changes.
+- **A plan card's trail always fits its card** (2026100516): on a screen with four cards in a row the fifth step was cut
+  at the card's edge. A step's name now breaks between words or where the page's language hyphenates, never inside a
+  word; a word wider than its step ends in an ellipsis, and the whole name stays in the tooltip and on keyboard focus.
+- **"View more items" counts what it brings** (2026100516): a favourite released a moment ago was left out of the count.
+  The card also keeps the keyboard focus when it is drawn again.
+- **The "Clear filters" button of a section with no result no longer touches the next section's title** (2026100516).
+- **The trail's links are not underlined in dark mode** (2026100516), where the line ran under the check marks too; the
+  name is still underlined under the pointer and on keyboard focus.
+- **A press on a card is not lost while a search is open over a narrow line** (2026100516). The line folded the search as
+  the press began, the chips row came in and the card moved from under the pointer. The fold now waits for the click,
+  400 ms at most after the release; the keyboard folds it at once, as before. A press on a filter's chip in that state
+  releases the filter, which it did not.
+- **The headings of the search suggestions are in sentence case** (2026100516), in the size and weight of a menu's heading.
 - **A section whose search or filters hide every card says so where it happens** (2026100515). "No results found."
   appeared once, below both sections, and only when neither showed a card, so a plan search with no match left an
   empty gap above the competencies. Each section now has its own line, with a "Clear filters" button that empties

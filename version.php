@@ -24,7 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
-$plugin->version = 2026100515;
+$plugin->version = 2026100516;
 $plugin->requires = 2026100500;
 $plugin->supported = [503, 503];
 $plugin->component = 'block_dimensions';
@@ -32,5 +32,5 @@ $plugin->maturity = MATURITY_STABLE;
 $plugin->release = 'v5.3-r1';
 $plugin->dependencies = [
     'tool_lp' => ANY_VERSION,
-    'local_dimensions' => 2026100500,
+    'local_dimensions' => 2026100556,
 ];

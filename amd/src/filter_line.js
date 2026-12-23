@@ -124,6 +124,12 @@ define(['core/pending'], function(Pending) {
     /** @type {Number} Pixels kept clear between a revealed item and the edge of the row it scrolls in. */
     const REVEAL_PAD = 16;
 
+    /**
+     * @type {Number} Milliseconds a release waits for its click: past the 300 to 350 a touch browser takes to
+     * rule out a double tap. A press that ends in no click (a drag) ends after it.
+     */
+    const CLICK_WAIT = 400;
+
     /** @type {Number} The search's own floor: the block filters from the first character typed. */
     const MIN_TERM = 1;
 
@@ -264,6 +270,67 @@ define(['core/pending'], function(Pending) {
     const still = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
     /**
+     * Follow the page's presses, for a change of layout that must wait until one has ended.
+     *
+     * A browser sends the click to what the press and the release have in common, so a layout that moves
+     * between the two loses the click. Such a change runs as the click arrives, its target settled and its
+     * handlers still to run; without a press it runs at once, which is the keyboard's path. On a touch
+     * screen the click is aimed after the finger has left, so a release alone does not end a press.
+     *
+     * @return {Object} after(change) - run a change now, or once the press in course ends, the last one given
+     *     winning; forget() - drop the change that waits.
+     */
+    const followPress = () => {
+        let pressed = false;
+        let waiting = null;
+        let pending = null;
+        let timer = 0;
+        const forget = () => {
+            waiting = null;
+            if (pending) {
+                pending.resolve();
+                pending = null;
+            }
+        };
+        const after = (change) => {
+            if (!pressed) {
+                change();
+                return;
+            }
+            waiting = change;
+            pending = pending || new Pending('block_dimensions/filter_line:fold');
+        };
+        const end = () => {
+            window.clearTimeout(timer);
+            pressed = false;
+            const change = waiting;
+            forget();
+            if (change) {
+                change();
+            }
+        };
+        const released = () => {
+            window.clearTimeout(timer);
+            timer = window.setTimeout(end, CLICK_WAIT);
+        };
+        // Captured, so a handler that stops the event does not hide the press.
+        document.addEventListener('pointerdown', () => {
+            window.clearTimeout(timer);
+            pressed = true;
+        }, true);
+        document.addEventListener('pointerup', released, true);
+        ['click', 'contextmenu', 'pointercancel'].forEach((name) => {
+            document.addEventListener(name, end, true);
+        });
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Tab') {
+                end();
+            }
+        }, true);
+        return {after: after, forget: forget};
+    };
+
+    /**
      * Arm the filter line of one section.
      *
      * Nothing changes for a toolbar without a line. The field becomes the combobox of the suggestions
@@ -273,7 +340,8 @@ define(['core/pending'], function(Pending) {
      *
      * The hooks, all of them filters.js's: filters() - the filters a suggestion may apply, as
      * {label, group, count, apply}, each count taken without the typed text, none already in force and
-     * none that would leave nothing; chips() - the panel's filters in force, as {label, release};
+     * none that would leave nothing; chips() - the panel's filters in force, as {key, label,
+     * release}, each key its filter's own, since two filters may share a label;
      * items() - the section's cards drawn, as {label, element}; openItem(element) - take the reader to
      * one; dropTerm() - apply the section's list again now that its field is empty; clearAll() -
      * release every filter of the panel; shown() - how many cards the section shows now.
@@ -313,6 +381,7 @@ define(['core/pending'], function(Pending) {
             clearall: toolbar.querySelector(SELECTORS.clearall),
         };
         const hassearch = Boolean(field && parts.listbox);
+        const press = followPress();
 
         /** @type {Object} The line's state: its step, the morph, the listbox and the reasons a focus is the reader's. */
         const state = {
@@ -679,7 +748,8 @@ define(['core/pending'], function(Pending) {
          * the field is folded away, and "Clear all" from two chips up.
          *
          * The scope and the star are on the line and get no chip. A chip keeps the release filters.js
-         * gave for its filter, which its press calls.
+         * gave for its filter, which its press calls; and it stays the same button from one paint to the
+         * next, since a fold that waited for its press paints the row between that press and its handler.
          *
          * @return {void}
          */
@@ -689,11 +759,15 @@ define(['core/pending'], function(Pending) {
             }
             const chips = [];
             const term = typedTerm();
+            const add = (key, label, release) => {
+                const before = state.chips.find((entry) => entry.key === key && entry.label === label);
+                chips.push({chip: before ? before.chip : chipOf(label), key: key, label: label, release: release});
+            };
             if (term !== '' && state.folded && !state.searching) {
-                chips.push({chip: chipOf(term), release: null});
+                add('', term, null);
             }
             (hooks.chips() || []).forEach((entry) => {
-                chips.push({chip: chipOf(entry.label), release: entry.release});
+                add(entry.key, entry.label, entry.release);
             });
             state.chips = chips;
             parts.chiplist.replaceChildren(...chips.map((entry) => entry.chip));
@@ -861,6 +935,8 @@ define(['core/pending'], function(Pending) {
          * @return {void}
          */
         const openSearch = (from) => {
+            // A fold that still waits for an earlier press would close it again.
+            press.forget();
             if (morphs() && !state.searching) {
                 state.searching = true;
                 state.from = from || field;
@@ -903,6 +979,17 @@ define(['core/pending'], function(Pending) {
             if (back) {
                 quietly([from, field, parts.opener].find((control) => shown(control)) || null);
             }
+        };
+
+        /**
+         * Close the search because the reader left it. The suggestions lie over the page and go at once; folding
+         * brings the chips row in and moves the cards, so under a press it waits for the click.
+         *
+         * @return {void}
+         */
+        const leaveSearch = () => {
+            closeList();
+            press.after(() => closeSearch(false));
         };
 
         /**
@@ -1171,7 +1258,7 @@ define(['core/pending'], function(Pending) {
                     return;
                 }
                 // The focus left the line: the search closes where it stands, and nothing it hid keeps the focus.
-                closeSearch(false);
+                leaveSearch();
             });
         };
 
@@ -1225,7 +1312,7 @@ define(['core/pending'], function(Pending) {
                     return;
                 }
                 if ((state.open || state.searching) && !line.contains(target)) {
-                    closeSearch(false);
+                    leaveSearch();
                 }
                 // A panel over the cards - and the sheet, with nothing beside it to press again - closes on a press outside it.
                 if (panelOpen() && !parts.panel.contains(target) && !parts.toggle.contains(target)) {

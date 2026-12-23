@@ -193,16 +193,15 @@ final class card_layout_test extends \basic_testcase {
      *
      * One line cut at 60px in 0.65rem, 45px in 0.6rem on a phone, showed the first few letters of every
      * competency. Every rule that sets the label's size is held to 0.75rem, media queries included, and
-     * none may bring back the single line or a pixel width; the items must not shrink below 60px either.
+     * none may bring back the single line or a pixel width.
      *
      * Changes that must make it fail: a font-size under 0.75rem or a max-width in px on .trail-label in any
-     * rule; white-space: nowrap; a line clamp of 1; a .trail-item min-width under 60px in a media query.
+     * rule; white-space: nowrap; a line clamp of 1.
      *
      * @return void
      */
     public function test_a_trail_name_has_two_readable_lines_at_every_width(): void {
         $labels = 0;
-        $items = 0;
         foreach ($this->flat_rules() as $rule) {
             $where = $rule['selector'] . ' (line ' . $rule['line'] . ' ' . $rule['at'] . ')';
             $declarations = $this->declarations($rule['body']);
@@ -213,18 +212,84 @@ final class card_layout_test extends \basic_testcase {
                 $this->assertStringEndsNotWith('px', $declarations['max-width'] ?? '100%', $where);
                 $this->assertNotSame('nowrap', $declarations['white-space'] ?? 'normal', $where);
             }
-            if ($rule['selector'] === '.block_dimensions .trail-item' && isset($declarations['min-width'])) {
-                $items++;
-                $this->assertGreaterThanOrEqual(60, (int) $declarations['min-width'], $where);
-            }
         }
         $this->assertGreaterThan(2, $labels, 'no rule draws the trail labels: the scan reads nothing');
-        $this->assertGreaterThan(0, $items, 'no rule sizes the trail items: the scan reads nothing');
 
         $base = $this->declarations($this->rules_for('.block_dimensions .trail-label')[0]);
         $this->assertSame('2', $base['-webkit-line-clamp']);
         $this->assertSame('-webkit-box', $base['display']);
         $this->assertSame('100%', $base['max-width']);
+    }
+
+    /**
+     * The five steps of a trail share the card's width, whatever it is: none is cut at the card's edge.
+     *
+     * A least width of 60px made 300px of trail in the 278px of a card on a four-column screen.
+     *
+     * Changes that must make it fail: a .trail-item min-width other than 0 in any rule, media queries
+     * included; a flex basis that is not zero.
+     *
+     * @return void
+     */
+    public function test_the_trail_steps_always_fit_the_card(): void {
+        $sizes = [];
+        foreach ($this->flat_rules() as $rule) {
+            if ($rule['selector'] === '.block_dimensions .trail-item') {
+                $sizes[] = array_intersect_key($this->declarations($rule['body']), ['min-width' => 1, 'flex' => 1]);
+            }
+        }
+        $this->assertEquals([['min-width' => '0', 'flex' => '1']], array_values(array_filter($sizes)));
+    }
+
+    /**
+     * A name breaks between words or where the page's language hyphenates; a word too long is cut with an ellipsis.
+     *
+     * overflow-wrap: anywhere wrote "Classroo / m climate". A focused link shows its whole name, so there
+     * alone a long word may break anywhere.
+     *
+     * Changes that must make it fail: overflow-wrap on .trail-label outside the focus rule; the hyphens or
+     * the ellipsis dropped; overflow-wrap: anywhere dropped from the focus rule.
+     *
+     * @return void
+     */
+    public function test_a_trail_name_never_breaks_inside_a_word(): void {
+        $focus = '.block_dimensions .trail-item-link:focus-visible .trail-label';
+        $focused = [];
+        foreach ($this->flat_rules() as $rule) {
+            if (!preg_match('/\.trail-label$/', $rule['selector'])) {
+                continue;
+            }
+            $declarations = $this->declarations($rule['body']);
+            if ($rule['selector'] === $focus) {
+                $focused += $declarations;
+                continue;
+            }
+            $this->assertArrayNotHasKey('overflow-wrap', $declarations, $rule['selector']);
+            $this->assertArrayNotHasKey('word-break', $declarations, $rule['selector']);
+        }
+        $base = $this->declarations($this->rules_for('.block_dimensions .trail-label')[0]);
+        $this->assertSame('auto', $base['hyphens']);
+        $this->assertSame('ellipsis', $base['text-overflow']);
+        $this->assertSame('anywhere', $focused['overflow-wrap'] ?? null);
+    }
+
+    /**
+     * No rule writes a label in capitals: the fleet's labels are in sentence case (Design System D7, D24).
+     *
+     * @return void
+     */
+    public function test_no_label_is_written_in_capitals(): void {
+        $transforms = [];
+        $rules = 0;
+        foreach ($this->flat_rules() as $rule) {
+            $rules++;
+            $transform = $this->declarations($rule['body'])['text-transform'] ?? 'none';
+            if ($transform !== 'none') {
+                $transforms[] = $rule['selector'] . ': ' . $transform;
+            }
+        }
+        $this->assertGreaterThan(100, $rules, 'the scan reads the stylesheet');
+        $this->assertSame([], $transforms);
     }
 
     /**
@@ -238,9 +303,11 @@ final class card_layout_test extends \basic_testcase {
      */
     public function test_a_long_trail_name_is_shown_whole_on_hover_and_on_focus(): void {
         $template = (string) file_get_contents(__DIR__ . '/../../templates/plan_card.mustache');
-        preg_match_all('~<a [^>]*class="trail-item-link".*?</a>~s', $template, $links);
+        preg_match_all('~<a [^>]*class="trail-item-link[ "].*?</a>~s', $template, $links);
         $this->assertCount(2, $links[0], 'one trail per layout');
         foreach ($links[0] as $link) {
+            // Core underlines a region's plain links in dark mode, markers included; its utility outweighs that.
+            $this->assertStringContainsString('class="trail-item-link text-decoration-none"', $link);
             $this->assertStringContainsString('<span class="trail-label" title="{{shortname}}">{{shortname}}</span>', $link);
         }
 
