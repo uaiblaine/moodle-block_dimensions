@@ -332,7 +332,8 @@ final class filter_line_source_test extends \basic_testcase {
         foreach (
             [
                 "parts.listbox.setAttribute('role', 'listbox');",
-                "field.setAttribute('role', 'combobox');",
+                // Two tokens: theme_boost/aria drives every [role="combobox"] itself and fails on Enter here.
+                "field.setAttribute('role', 'combobox searchbox');",
                 "field.setAttribute('aria-autocomplete', 'list');",
                 "field.setAttribute('aria-controls', parts.listbox.id);",
             ] as $line
@@ -438,6 +439,17 @@ final class filter_line_source_test extends \basic_testcase {
             $paint
         );
         $this->assertStringContainsString('chip: before ? before.chip : chipOf(label)', $paint);
+        // A paint moves no button that is in its place, and gives a moved one its focus back.
+        $this->assertStringContainsString(
+            'if (drawn.length !== nodes.length || nodes.some((node, at) => node !== drawn[at])) {',
+            $paint
+        );
+        $this->assertStringContainsString('quietly(nodes.includes(held) ? held : null);', $paint);
+        $this->assertStringContainsString(
+            'const last = entry.release && shown(parts.toggle) ? parts.toggle : focusTarget();',
+            $this->body('onChip'),
+            'The focus goes to the Filters button once no chip is left.'
+        );
         $this->assertStringContainsString('parts.clearall.hidden = chips.length < 2;', $paint);
         $this->assertStringContainsString('parts.chips.hidden = chips.length === 0;', $paint);
         $this->assertStringContainsString("cross.className = 'fa fa-times';", $this->body('chipOf'), 'A chip has a cross.');
