@@ -6,6 +6,13 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **A name in a plan card's trail is no longer split inside a word** (2026100517). Core's card lets long words break
+  anywhere and the name inherited it, so "Classroom" read "Classroo" and "m". A word wider than its step now ends in an
+  ellipsis, or in a hyphen where the page's language has one.
+- **The keyboard focus stays in the row of chips when one is removed** (2026100517): it goes to the chip that takes its
+  place, then to the last one, then to the Filters button. The redraw that follows dropped it. No database changes.
+- **Enter in the search with no suggestion highlighted no longer raises a JavaScript error** (2026100517). Core's handler
+  for its own comboboxes took the key too and looked for an option this list does not mark its way.
 - **The trails of the plan cards are read together** (2026100516). While they were not cached, each plan cost one
   statement; now one statement reads all the plans of a kind (completed, based on a template, or neither). It needs
   `local_dimensions` 2026100556, which the block now requires. No database changes.

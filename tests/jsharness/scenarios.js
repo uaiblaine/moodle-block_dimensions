@@ -2035,6 +2035,85 @@ async function pressChip() {
     }
 }
 
+async function chipFocus() {
+    // A chip pressed goes with its filter: the focus stays in the row, through the renders that follow.
+    const fs = {plan: {tag1enabled: true, tag1displaymode: 'tabs', tag2enabled: true, tag2displaymode: 'tabs'}, competency: {}};
+    const open = async () => {
+        const m = mount({filtersettings: fs});
+        m.respond(0, base({filtersettings: fs, totalplans: 2, plancards: [card(1, 'Alpha', {tag1: 'X', tag2: 'Y'}),
+            card(2, 'Beta', {tag1: 'Z', tag2: 'Y'})]}));
+        await settle();
+        m.pick = async (name, value) => {
+            Array.from(m.c.querySelectorAll('[data-filter-field="' + name + '"]')).find((el) => el.dataset.filterValue === value).click();
+            await settle();
+        };
+        m.chips = () => Array.from(toolbarOf(m.c, 'plan').querySelectorAll('.dims-line-chip'));
+        m.press = async (chip) => {
+            chip.focus();
+            chip.click();
+            await settle();
+            await sleep(100);
+        };
+        await m.pick('plan_tag1', 'X');
+        await m.pick('plan_tag2', 'Y');
+        return m;
+    };
+    const b = await open();
+    check('chip focus: precondition: two chips', JSON.stringify(chipWords(b.c, 'plan')) === '["X","Y"]', chipWords(b.c, 'plan'));
+    await b.press(b.chips()[0]);
+    check('chip focus: to the chip that takes its place', b.chips().length === 1 && document.activeElement === b.chips()[0], focused());
+    await b.pick('plan_tag1', 'X');
+    check('chip focus: a chip that comes in leaves the focus where it was', b.chips().length === 2
+        && document.activeElement === b.chips()[1], [b.chips().length, focused()]);
+    await b.press(b.chips()[1]);
+    check('chip focus: to the last chip, from the last one', b.chips().length === 1 && document.activeElement === b.chips()[0]
+        && JSON.stringify(chipWords(b.c, 'plan')) === '["X"]', [chipWords(b.c, 'plan'), focused()]);
+    await b.press(b.chips()[0]);
+    check('chip focus: to the Filters button when none is left', b.chips().length === 0
+        && document.activeElement === toolbarOf(b.c, 'plan').querySelector('[data-action="dims-filters-toggle"]'), focused());
+}
+
+async function searchEnter() {
+    // Core (theme_boost/aria) drives every element its selector matches, in the capture phase, and on Enter takes
+    // the option with its own class, which this list never has. The line must be a combobox core does not see.
+    const taken = [];
+    const core = (event) => {
+        if (event.target.matches('[role="combobox"][aria-controls]:not([aria-haspopup=dialog])')) {
+            taken.push(event.key);
+        }
+    };
+    document.addEventListener('keydown', core, true);
+    const fs = {plan: {tag1enabled: true, tag1displaymode: 'tabs'}, competency: {}};
+    const b = mount({filtersettings: fs});
+    b.respond(0, base({filtersettings: fs, plancounts: {active: 2, review: 0, complete: 0}, totalplans: 2,
+        plancards: [card(1, 'Alpha', {tag1: 'X'}), card(2, 'Beta', {tag1: 'Z'})]}));
+    await settle();
+    const field = b.c.querySelector('.dims-line-input[data-search-type="plan"]');
+    const list = toolbarOf(b.c, 'plan').querySelector('[data-region="dims-line-suggest"]');
+    const key = (name) => field.dispatchEvent(new KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true}));
+    field.focus();
+    field.click();
+    await settle();
+    const control = document.createElement('input');
+    control.setAttribute('role', 'combobox');
+    control.setAttribute('aria-controls', list.id);
+    b.c.append(control);
+    control.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
+    check('search enter: precondition: the suggestions are open, and core\'s handler takes a plain combobox', !list.hidden
+        && JSON.stringify(taken) === '["Enter"]', [list.hidden, taken]);
+    key('Enter');
+    check('search enter: Enter with nothing highlighted is not core\'s, chooses nothing and leaves the list',
+        taken.length === 1 && !list.hidden && chipWords(b.c, 'plan').length === 0, [taken, list.hidden, chipWords(b.c, 'plan')]);
+    key('ArrowDown');
+    key('Enter');
+    await settle();
+    check('search enter: control: Enter on a highlighted suggestion applies it', taken.length === 1
+        && chipWords(b.c, 'plan').length === 1, [taken, chipWords(b.c, 'plan')]);
+    check('search enter: the first role is the one in force', field.getAttribute('role').split(' ')[0] === 'combobox',
+        field.getAttribute('role'));
+    document.removeEventListener('keydown', core, true);
+}
+
 async function sectionLines() {
     // Each section's search searches that section alone.
     const b = mount({favouritesenabled: true});
@@ -2160,6 +2239,8 @@ const SCENARIOS = [
     trailLink,
     pressFold,
     pressChip,
+    chipFocus,
+    searchEnter,
     sectionLines,
 ];
 
