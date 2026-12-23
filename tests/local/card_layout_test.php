@@ -189,6 +189,72 @@ final class card_layout_test extends \basic_testcase {
     }
 
     /**
+     * A trail item's name is read: two lines at the type floor, as wide as its item, on every screen.
+     *
+     * One line cut at 60px in 0.65rem, 45px in 0.6rem on a phone, showed the first few letters of every
+     * competency. Every rule that sets the label's size is held to 0.75rem, media queries included, and
+     * none may bring back the single line or a pixel width; the items must not shrink below 60px either.
+     *
+     * Changes that must make it fail: a font-size under 0.75rem or a max-width in px on .trail-label in any
+     * rule; white-space: nowrap; a line clamp of 1; a .trail-item min-width under 60px in a media query.
+     *
+     * @return void
+     */
+    public function test_a_trail_name_has_two_readable_lines_at_every_width(): void {
+        $labels = 0;
+        $items = 0;
+        foreach ($this->flat_rules() as $rule) {
+            $where = $rule['selector'] . ' (line ' . $rule['line'] . ' ' . $rule['at'] . ')';
+            $declarations = $this->declarations($rule['body']);
+            if (preg_match('/\.trail-label$/', $rule['selector'])) {
+                $labels++;
+                $this->assertGreaterThanOrEqual(0.75, (float) ($declarations['font-size'] ?? '0.75rem'), $where);
+                $this->assertStringEndsWith('rem', $declarations['font-size'] ?? '0.75rem', $where);
+                $this->assertStringEndsNotWith('px', $declarations['max-width'] ?? '100%', $where);
+                $this->assertNotSame('nowrap', $declarations['white-space'] ?? 'normal', $where);
+            }
+            if ($rule['selector'] === '.block_dimensions .trail-item' && isset($declarations['min-width'])) {
+                $items++;
+                $this->assertGreaterThanOrEqual(60, (int) $declarations['min-width'], $where);
+            }
+        }
+        $this->assertGreaterThan(2, $labels, 'no rule draws the trail labels: the scan reads nothing');
+        $this->assertGreaterThan(0, $items, 'no rule sizes the trail items: the scan reads nothing');
+
+        $base = $this->declarations($this->rules_for('.block_dimensions .trail-label')[0]);
+        $this->assertSame('2', $base['-webkit-line-clamp']);
+        $this->assertSame('-webkit-box', $base['display']);
+        $this->assertSame('100%', $base['max-width']);
+    }
+
+    /**
+     * A name longer than its two lines is read whole: on hover from the title, on keyboard focus in place.
+     *
+     * The title sits on the label inside the link, whose accessible name is its text, so nothing is
+     * announced twice. The items of a trail without links lie under the card's stretched link, where no
+     * title could show, so they carry none.
+     *
+     * @return void
+     */
+    public function test_a_long_trail_name_is_shown_whole_on_hover_and_on_focus(): void {
+        $template = (string) file_get_contents(__DIR__ . '/../../templates/plan_card.mustache');
+        preg_match_all('~<a [^>]*class="trail-item-link".*?</a>~s', $template, $links);
+        $this->assertCount(2, $links[0], 'one trail per layout');
+        foreach ($links[0] as $link) {
+            $this->assertStringContainsString('<span class="trail-label" title="{{shortname}}">{{shortname}}</span>', $link);
+        }
+
+        $unclamped = [];
+        foreach ($this->flat_rules() as $rule) {
+            if (str_ends_with($rule['selector'], '.trail-item-link:focus-visible .trail-label')) {
+                $unclamped += $this->declarations($rule['body']);
+            }
+        }
+        $this->assertSame('block', $unclamped['display'] ?? null);
+        $this->assertSame('none', $unclamped['-webkit-line-clamp'] ?? null);
+    }
+
+    /**
      * No card track is ever wider than the list that holds it.
      *
      * Every grid-template-columns in the file takes its minmax() floor from TRACK_FLOOR, and every

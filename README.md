@@ -234,6 +234,8 @@ Built for performance
   when the learner asks for them.
 - **Cache-backed metadata**: every image, colour and tag comes from `local_dimensions`' MUC caches;
   the block performs no per-card custom field or file queries.
+- **Batched reads**: contexts, template metadata and fallback images are read once for all the cards
+  drawn, so with the trails cached a longer plan list costs no more statements.
 - **Incremental rendering**: cards enter the DOM in batches of 24 per animation frame, and a newer
   render cancels a stale one.
 - **Filtering never re-renders**: search and filters toggle the visibility of cards already drawn.
@@ -264,7 +266,7 @@ the user context):
 - `block_dimensions_toggle_favourite`: stars a plan or competency only when the block lists it to
   the caller, and unstars any of the caller's own favourites.
 - `block_dimensions_set_return_context`: arms `local_dimensions`' *Return to plan* button before
-  trail navigation.
+  trail navigation, for the plan's own learner only.
 
 
 Accessibility
@@ -273,10 +275,12 @@ Accessibility
 The block aims at WCAG 2.1 AA:
 
 - Cards use the stretched-link pattern: one real link per card, no nested interactive elements;
-  stars are native buttons with `aria-pressed`.
+  stars are native buttons named after their card, with `aria-pressed`.
 - Status pills and filter pills are radio groups with roving tabindex and full keyboard support
   (arrows, Home/End); every control has an accessible name, and the line's controls are 44px.
 - Live regions announce result counts, loading, empty states and favourite errors.
+- A control that leaves the page (a removed favourite, the *View more items* card, *Clear filters*)
+  hands the focus on instead of dropping it.
 - Trail completion is conveyed in text for screen readers, not by colour alone; decorative imagery
   is hidden from assistive technology.
 - `prefers-reduced-motion`, `prefers-contrast: more` and print styles are honoured.
@@ -397,7 +401,7 @@ appears only to a viewer core lets read it, and a viewer core refuses gets an em
   list no card carries it and their favourites are never read. `tag1` and `tag2` are plain text: escape
   them once.
 * `plan_cards::tag_filters(): array` lists the tag fields the block offers as plan filters (the settings
-  *Enable plan tag1 filter (Year)* and *Enable plan tag2 filter (Category)*), in order, each `['key' => 'tag1'|'tag2',
+  *Enable the plan filter: Tag 1* and *Enable the plan filter: Tag 2*), in order, each `['key' => 'tag1'|'tag2',
   'label' => ...]` with the plain name the block's Filters panel shows. It is empty when the block offers
   none.
 * `plan_cards::STAR_MODULE` is the AMD module that makes the stars work outside the block. Call its

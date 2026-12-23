@@ -191,8 +191,9 @@ final class favourite_star_source_test extends \basic_testcase {
             $draw
         );
         $this->assertStringContainsString("button.setAttribute('aria-pressed', isfavourite ? 'true' : 'false');", $draw);
-        $this->assertStringContainsString("button.setAttribute('aria-label', label);", $draw);
-        $this->assertStringContainsString("button.setAttribute('title', label);", $draw);
+        // The name holds the card's name and is the template's; the state is aria-pressed's alone.
+        $this->assertStringNotContainsString('aria-label', $draw);
+        $this->assertStringContainsString("button.setAttribute('title', isfavourite ? strings[1] : strings[0]);", $draw);
 
         $code = $this->code();
         $this->assertStringContainsString("{key: 'addtofavourites', component: 'block_dimensions'}", $code);

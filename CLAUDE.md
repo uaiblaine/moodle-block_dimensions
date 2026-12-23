@@ -135,10 +135,10 @@ missing, so an `amd/src` edit reaches the page only after
 silently tests the old build.
 
 **Run `tests/jsharness/run.sh --mutants` before committing any `amd/src` change.**
-It is a headless-Chromium suite over the real modules (228 checks: web service
+It is a headless-Chromium suite over the real modules (264 checks: web service
 calls stay pending until a scenario settles them, so it reaches orderings Behat
 cannot - a failed switch under a typed search, a retry over a late response),
-and the mutant mode re-breaks every fix it pins (75 mutants) and fails if any
+and the mutant mode re-breaks every fix it pins (90 mutants) and fails if any
 survives or no longer applies. A `NOT APPLIED` line means a guarded pattern moved
 and its mutant must be ported in `tests/jsharness/mutants.py`. It reads `amd/src`
 directly (`runner.py` also copies `filter_line.js`), so it needs no grunt run and says nothing about a stale `amd/build`;
@@ -378,16 +378,26 @@ than quietly serving the active one. Facts worth keeping:
   behind; the function also drops both favourites filters when a response says favourites are off,
   and `loadWhatFavouritesLeftOut()` then fetches whatever the favourites-only request left out.
 - **One group load at a time, and no "no result" while one is pending.** A load of a group
-  already in flight is reused, not sent again, and `canClaimNoResult()` decides for both the
-  visible empty line and the results announcement: never while a ghost card offers more, nor
-  while a pending load can still add cards. Only `[data-results-status]` is a live region; the
-  visible empty line is not, or a search that found nothing was announced twice.
+  already in flight is reused, not sent again, and `canClaimNoResult(container, state, type)` decides,
+  per section, for the section's own no-result line (`[data-section-empty]`) and for the results
+  announcement, which needs both sections: never while that section's ghost card offers more, nor
+  while a pending load can still add its cards. `.dims-empty-state` speaks for the whole block and
+  only when neither section holds a card. Only `[data-results-status]` is a live region; the
+  visible lines are not, or a search that found nothing was announced twice.
+- **A control that leaves hands the focus on.** A removed favourite goes to the next card's star
+  (`focusNeighbourStar()`); a list drawn again after a load gives the focus back through
+  `state.focusRequest` (`settleFocusRequest()`), which does nothing once the reader has moved on.
+  Both act only when the control held the focus, so a mouse press moves nothing.
 - **The bucket loading line names the bucket** (`statusloadingactive` / `statusloadingreview` /
   `statusloadingcomplete`, all shipped in `labelsjson`).
 - **Retry starts a new client session.** `loadData()` rebuilds the state through
   `state.js resetSession()` (keeping only the search term and server settings), `resetView()`
   empties both lists and filter hosts, and every response or failure from the replaced session is
   dropped. Without that a retry after any error could keep the loading line up forever.
+- **What the drawn cards need is read before the loop.** `prefetch_plan_card_data()` batches the template
+  and framework contexts and the fallback images of exactly the plans about to be drawn; a new
+  per-card read belongs there, and `test_plan_cards_cost_the_same_reads_for_two_plans_and_for_six`
+  counts it. The trails stay one cache read per plan: `plan_trail_cache` has no call for many.
 - **The counts are nearly free, and they count what the grid will show.** The provider already
   holds the whole plan list; the active count also needs the active plans' template display mode,
   read in one batch through `template_metadata_cache::get_metadata_for_many()`
@@ -423,6 +433,9 @@ stylelint - they read syntax, and what broke was geometry - and both are now pin
   wrapper's `overflow: hidden` cut the pills in half on the horizontal card. Put stacking in that
   rule, never position. The test strips CSS comments before matching, because its own first draft
   read a comment naming the selector as though it were the rule.
+- **A trail label is two lines at 0.75rem, as wide as its item, at every width.** Its whole name is the
+  title inside `a.trail-item-link` and un-clamps on `:focus-visible`. With `enable_trail_links` off
+  the items lie under the stretched link, where no hover reaches them, so they carry no title.
 - **A track floor never exceeds the block.** Each grid's floor is `--dims-card-track-min`, always
   `min(<width>, 100%)`, read as `minmax(var(--dims-card-track-min), 1fr)`: the competency grid's
   360px floor overflowed Boost's 315px block drawer. The custom property is not decoration -
@@ -611,13 +624,20 @@ web service also ignores `favouritesonly` while favourites are disabled.
 (`dataset_provider::lists_item()`: a plan `api::list_user_plans()` returns, or a
 competency of one of those plans), with one message for a missing and a hidden
 id, so the call reveals no ids; removing needs no check, so a favourite the
-block stopped listing stays removable — keep both halves.
+block stopped listing stays removable — keep both halves. The competency half asks core's three
+sources (`competency_plancomp`, `competency_templatecomp`, `competency_usercompplan` for a completed
+plan) in one statement each, in the split of `plan::get_competencies()`.
+A star's accessible name is `favouritename` with the card's name and never changes; `aria-pressed` is
+the state and `favouritetitle` the action, so no client may write `aria-label` on it.
 
 ### External functions
 `validate_parameters()` → `require_login()` + guest rejection →
 `validate_context(context_user)`. Register in `db/services.php`
 (`ajax => true`) — **services install only on upgrade, so a new/changed
 function needs a `version.php` bump.**
+
+`set_return_context` stores nothing for a plan that is not the caller's own: `api::read_plan()` also
+admits a reviewer, and `local_dimensions`' pages store the button for the learner alone.
 
 ## Coding style
 

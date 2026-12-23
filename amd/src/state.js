@@ -86,6 +86,9 @@ define([], function() {
                 plan: null,
                 competency: null
             },
+            // Where the focus goes once the list that took its control away is drawn again, or null; see
+            // settleFocusRequest() in filters.js.
+            focusRequest: null,
             // Whether this session's first dataset has arrived. Before it the lists are empty because
             // nothing has been fetched, not because the learner has nothing to show.
             datasetReady: false,
@@ -120,7 +123,7 @@ define([], function() {
      * Everything earlier responses built is dropped: the cards, the kept status buckets, a bucket
      * still loading, the group loads in flight, both their count and the fetch of each card type
      * (their responses are dropped too), the flags saying the dataset arrived or a group or a card
-     * list is complete, the favourites filter and the tag filters. A flag left set would make the
+     * list is complete, a focus to give back, the favourites filter and the tag filters. A flag left set would make the
      * next load skip a fetch or a render it needs, and a fetch left recorded would make it wait
      * for a response that is dropped. Kept are the search terms, which their inputs still hold, the
      * settings the server sent last, and renderToken, which must never repeat. session goes up by
