@@ -135,10 +135,10 @@ missing, so an `amd/src` edit reaches the page only after
 silently tests the old build.
 
 **Run `tests/jsharness/run.sh --mutants` before committing any `amd/src` change.**
-It is a headless-Chromium suite over the real modules (287 checks: web service
+It is a headless-Chromium suite over the real modules (296 checks: web service
 calls stay pending until a scenario settles them, so it reaches orderings Behat
 cannot - a failed switch under a typed search, a retry over a late response),
-and the mutant mode re-breaks every fix it pins (100 mutants) and fails if any
+and the mutant mode re-breaks every fix it pins (104 mutants) and fails if any
 survives or no longer applies. A `NOT APPLIED` line means a guarded pattern moved
 and its mutant must be ported in `tests/jsharness/mutants.py`. It reads `amd/src`
 directly (`runner.py` also copies `filter_line.js`), so it needs no grunt run and says nothing about a stale `amd/build`;
@@ -243,11 +243,14 @@ docs/proposals/              To-be designs and the decisions behind them, one
     its own width.
   - A section's search reaches only its own cards. Typing releases that section's star, so a
     search reaches every card, keeping the two-phase rule.
+  - The field's role is `combobox searchbox`: the first token is the role in force, and `theme_boost/aria`, which drives
+    every `[role="combobox"]` and throws on Enter over this list, does not match the pair.
   - Line controls are 44px. Nothing is remembered between visits.
   - **Leaving the search folds it with the click, never under the pointer** (`leaveSearch()`, `followPress()`): the fold
     brings the chips row in and moves the cards, and a card that moves between press and release loses its click. A new
     way of leaving the search calls `leaveSearch()`, not `closeSearch(false)`. The fold paints the chips row before the
-    click's handlers, so a chip keeps its button from one paint to the next, found by its filter's key.
+    click's handlers, so a chip keeps its button from one paint to the next, found by its filter's key,
+    and a paint that changes no chip touches none: a button taken out and put back loses the focus.
   - `filter_line.js` is plain AMD `define`, one instance per line (`create()`).
   - The code is written to travel to the 405/501/502 branches: no 8.3-only syntax, plugin-owned
     class names, no Bootstrap data-API.
@@ -443,7 +446,9 @@ stylelint - they read syntax, and what broke was geometry - and both are now pin
   read a comment naming the selector as though it were the rule.
 - **The trail steps have no least width, so five always fit the card.** `min-width: 60px` overflowed a
   278px card. The label breaks between words or by `hyphens: auto` and ends a longer word in an ellipsis;
-  Chrome does not hyphenate a capitalised English word, so never add `overflow-wrap` outside the focus rule.
+  Chrome does not hyphenate a capitalised English word, so never add another
+  `overflow-wrap` outside the focus rule. The label sets `overflow-wrap: normal` itself because core's `.card` hands
+  down `break-word`: measure text inside a real `.card`, not in a bare list.
 - **A trail label is two lines at 0.75rem, as wide as its item, at every width.** Its whole name is the
   title inside `a.trail-item-link` and un-clamps on `:focus-visible`. With `enable_trail_links` off
   the items lie under the stretched link, where no hover reaches them, so they carry no title.

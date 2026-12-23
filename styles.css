@@ -756,8 +756,9 @@ body[data-bs-theme="dark"],
 }
 
 /* Trail label: two lines as wide as the item, at the type floor. It breaks between words, or where the
-   page's language hyphenates, and a word wider than the item ends in an ellipsis. A longer name is
-   whole in the link's title and, on keyboard focus, in place (the .trail-item-link rules). */
+   page's language hyphenates, and a word wider than the item ends in an ellipsis: overflow-wrap is
+   set here because core's .card hands down break-word. A longer name is whole in the link's title
+   and, on keyboard focus, in place (the .trail-item-link rules). */
 .block_dimensions .trail-label {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -765,6 +766,7 @@ body[data-bs-theme="dark"],
     -webkit-box-orient: vertical;
     overflow: hidden;
     text-overflow: ellipsis;
+    overflow-wrap: normal;
     hyphens: auto;
     max-width: 100%;
     margin-top: 4px;
