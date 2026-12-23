@@ -663,7 +663,7 @@ body[data-bs-theme="dark"],
     flex-direction: column;
     align-items: center;
     position: relative;
-    min-width: 60px;
+    min-width: 0;
     flex: 1;
     text-align: center;
 }
@@ -755,15 +755,17 @@ body[data-bs-theme="dark"],
     background-color: var(--block-dimensions-surface);
 }
 
-/* Trail label: two lines as wide as the item, at the type floor. A longer name is whole in the
-   link's title and, on keyboard focus, in place (the .trail-item-link rules). */
+/* Trail label: two lines as wide as the item, at the type floor. It breaks between words, or where the
+   page's language hyphenates, and a word wider than the item ends in an ellipsis. A longer name is
+   whole in the link's title and, on keyboard focus, in place (the .trail-item-link rules). */
 .block_dimensions .trail-label {
     display: -webkit-box;
     -webkit-line-clamp: 2;
     line-clamp: 2;
     -webkit-box-orient: vertical;
     overflow: hidden;
-    overflow-wrap: anywhere;
+    text-overflow: ellipsis;
+    hyphens: auto;
     max-width: 100%;
     margin-top: 4px;
     padding: 0 2px;
@@ -1690,10 +1692,8 @@ body[data-bs-theme="dark"],
 .block_dimensions .dims-line-suggesthead {
     padding: 6px 10px 4px;
     color: var(--block-dimensions-ink-muted);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
+    font-size: 0.75rem;
+    font-weight: 600;
 }
 
 .block_dimensions .dims-line-option {
@@ -2733,6 +2733,7 @@ body[data-bs-theme="dark"],
 /* The keyboard has no hover: a name cut at two lines is written whole while its link has the focus. */
 .block_dimensions .trail-item-link:focus-visible .trail-label {
     display: block;
+    overflow-wrap: anywhere;
     -webkit-line-clamp: none;
     line-clamp: none;
 }
