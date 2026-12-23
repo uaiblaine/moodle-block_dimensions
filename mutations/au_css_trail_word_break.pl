@@ -1,2 +1,2 @@
-# A trail name breaks inside a word.
-s/(\.trail-label \{[^}]*?)hyphens: auto;/$1overflow-wrap: anywhere;/;
+# The trail label sets no overflow-wrap, so it inherits the break inside words of core's card.
+s/(\.trail-label \{[^}]*?)overflow-wrap: normal;/$1/;

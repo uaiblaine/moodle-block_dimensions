@@ -244,15 +244,23 @@ final class card_layout_test extends \basic_testcase {
     /**
      * A name breaks between words or where the page's language hyphenates; a word too long is cut with an ellipsis.
      *
-     * overflow-wrap: anywhere wrote "Classroo / m climate". A focused link shows its whole name, so there
+     * overflow-wrap: anywhere wrote "Classroo / m climate", and so does the break-word core's .card hands down
+     * to a label that sets no overflow-wrap of its own. A focused link shows its whole name, so there
      * alone a long word may break anywhere.
      *
-     * Changes that must make it fail: overflow-wrap on .trail-label outside the focus rule; the hyphens or
+     * Changes that must make it fail: the label's own overflow-wrap: normal dropped, or another value on
+     * .trail-label outside the focus rule; the hyphens or
      * the ellipsis dropped; overflow-wrap: anywhere dropped from the focus rule.
      *
      * @return void
      */
     public function test_a_trail_name_never_breaks_inside_a_word(): void {
+        global $CFG;
+        $this->assertMatchesRegularExpression(
+            '/\n\.card \{[^}]*(word|overflow)-wrap: break-word;/',
+            (string) file_get_contents($CFG->dirroot . '/theme/boost/style/moodle.css'),
+            'Precondition: the card hands a break inside words down to its labels.'
+        );
         $focus = '.block_dimensions .trail-item-link:focus-visible .trail-label';
         $focused = [];
         foreach ($this->flat_rules() as $rule) {
@@ -264,10 +272,12 @@ final class card_layout_test extends \basic_testcase {
                 $focused += $declarations;
                 continue;
             }
-            $this->assertArrayNotHasKey('overflow-wrap', $declarations, $rule['selector']);
+            $this->assertSame('normal', $declarations['overflow-wrap'] ?? 'normal', $rule['selector']);
+            $this->assertArrayNotHasKey('word-wrap', $declarations, $rule['selector']);
             $this->assertArrayNotHasKey('word-break', $declarations, $rule['selector']);
         }
         $base = $this->declarations($this->rules_for('.block_dimensions .trail-label')[0]);
+        $this->assertSame('normal', $base['overflow-wrap'] ?? null, 'the label inherits the break of its card');
         $this->assertSame('auto', $base['hyphens']);
         $this->assertSame('ellipsis', $base['text-overflow']);
         $this->assertSame('anywhere', $focused['overflow-wrap'] ?? null);
