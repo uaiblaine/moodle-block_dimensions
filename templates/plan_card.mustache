@@ -58,7 +58,7 @@
         "ishorizontal": false,
         "showfavourite": true,
         "isfavourite": false,
-        "favouritearialabel": "Add to favourites",
+        "favouritearialabel": "Favourite: Learning plan",
         "favouritetitle": "Add to favourites",
         "hasstatuslabel": true,
         "iscompleteplan": true,
@@ -133,7 +133,7 @@
                         {{#iscompleted}}<i class="fa fa-check-circle"></i>{{/iscompleted}}
                         {{^iscompleted}}<span class="empty-circle"></span>{{/iscompleted}}
                     </span>
-                    <span class="trail-label">{{shortname}}</span>
+                    <span class="trail-label" title="{{shortname}}">{{shortname}}</span>
                     <span class="visually-hidden"> — {{#iscompleted}}{{#str}}status_completed, block_dimensions{{/str}}{{/iscompleted}}{{^iscompleted}}{{#str}}status_pending, block_dimensions{{/str}}{{/iscompleted}}</span>
                 </a>
                 {{/trailclickable}}
@@ -215,7 +215,7 @@
                         {{#iscompleted}}<i class="fa fa-check-circle"></i>{{/iscompleted}}
                         {{^iscompleted}}<span class="empty-circle"></span>{{/iscompleted}}
                     </span>
-                    <span class="trail-label">{{shortname}}</span>
+                    <span class="trail-label" title="{{shortname}}">{{shortname}}</span>
                     <span class="visually-hidden"> — {{#iscompleted}}{{#str}}status_completed, block_dimensions{{/str}}{{/iscompleted}}{{^iscompleted}}{{#str}}status_pending, block_dimensions{{/str}}{{/iscompleted}}</span>
                 </a>
                 {{/trailclickable}}

@@ -256,6 +256,88 @@ final class toggle_favourite_test extends advanced_testcase {
     }
 
     /**
+     * A competency is found in the plan it belongs to, whatever keeps that plan's competencies.
+     *
+     * Core reads them from three places: the plan itself, the plan's template, and, once the plan
+     * is completed, the archive made at completion. Each case holds two ids: one in the source that
+     * decides, accepted, and one only in a source that does not, refused like an unknown id. For
+     * the completed plan that is a competency the template gained after the completion.
+     */
+    public function test_execute_reads_each_kind_of_plan_from_its_own_competencies(): void {
+        $this->resetAfterTest();
+        set_config('enable_favourites', 1, 'block_dimensions');
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $user = $this->getDataGenerator()->create_user();
+        $otheruser = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+
+        $manual = $this->create_owned_plan((int) $user->id);
+        $inmanual = $this->create_competency();
+        $generator->create_plan_competency(['planid' => $manual, 'competencyid' => $inmanual]);
+        $inothersplan = $this->create_competency();
+        $generator->create_plan_competency([
+            'planid' => $this->create_owned_plan((int) $otheruser->id),
+            'competencyid' => $inothersplan,
+        ]);
+
+        $ids = [];
+        foreach ([plan::STATUS_ACTIVE, plan::STATUS_COMPLETE] as $status) {
+            $templateid = (int) $generator->create_template()->get('id');
+            $ids[$status] = $this->create_competency();
+            $generator->create_template_competency(['templateid' => $templateid, 'competencyid' => $ids[$status]]);
+            $plan = $generator->create_plan(['userid' => $user->id, 'templateid' => $templateid, 'status' => $status]);
+        }
+        $aftercompletion = $ids[plan::STATUS_COMPLETE];
+        $archived = $this->create_competency();
+        $generator->create_user_competency_plan([
+            'userid' => $user->id,
+            'planid' => $plan->get('id'),
+            'competencyid' => $archived,
+        ]);
+
+        foreach (['another plan' => $inothersplan, 'after completion' => $aftercompletion] as $case => $compid) {
+            $refused = $this->call('competency', $compid);
+            $this->assertTrue($refused['error'], $case);
+            $this->assertSame('invalidparameter', $refused['exception']->errorcode, $case);
+        }
+        $accepted = ['manual' => $inmanual, 'template' => $ids[plan::STATUS_ACTIVE], 'archive' => $archived];
+        foreach ($accepted as $case => $compid) {
+            $added = $this->call('competency', $compid);
+            $this->assertFalse($added['error'], $case . ': ' . ($added['exception']->message ?? ''));
+            $this->assertTrue($added['data']['isfavourite'], $case);
+        }
+    }
+
+    /**
+     * Looking a competency up costs the same reads for a learner with many plans as with few.
+     */
+    public function test_looking_a_competency_up_costs_the_same_for_two_plans_and_for_six(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+
+        $measure = function (int $plans) use ($generator, $DB): int {
+            $user = $this->getDataGenerator()->create_user();
+            $this->setUser($user);
+            for ($i = 0; $i < $plans; $i++) {
+                $generator->create_plan_competency([
+                    'planid' => $this->create_owned_plan((int) $user->id),
+                    'competencyid' => $this->create_competency(),
+                ]);
+            }
+            $missingid = $this->create_competency();
+            $provider = new \block_dimensions\local\dataset_provider((int) $user->id);
+            // An id no plan holds is the longest search: nothing stops it early.
+            $before = $DB->perf_get_reads();
+            $this->assertFalse($provider->lists_item('competency', $missingid));
+
+            return $DB->perf_get_reads() - $before;
+        };
+
+        $this->assertSame($measure(2), $measure(6));
+    }
+
+    /**
      * An own draft plan is refused while core does not list drafts to their owner, and accepted
      * once it does (the control): the check follows the plan list the block is built from, not
      * the plan's owner column.

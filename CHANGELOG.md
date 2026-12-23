@@ -6,12 +6,40 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **A section whose search or filters hide every card says so where it happens** (2026100515). "No results found."
+  appeared once, below both sections, and only when neither showed a card, so a plan search with no match left an
+  empty gap above the competencies. Each section now has its own line, with a "Clear filters" button that empties
+  that section's search and tag filters and takes the focus to its search. The line under the block keeps the two
+  messages about having no plan or no competency at all.
+- **The keyboard focus is no longer lost** (2026100515) when removing a favourite hides its card, when removing the
+  last favourite reloads the list, and when the "View more items" card is replaced by the cards it brought. It goes to
+  the next card's star, back to the same star, and to the first card that appeared.
+- **The names in a plan card's trail can be read** (2026100515): two lines at 0.75rem and as wide as the step,
+  instead of one line cut at 60px in 0.65rem (45px in 0.6rem on a phone). Where the steps are links, a longer name is
+  whole in the tooltip and, on keyboard focus, in place.
+- **"Continue" reads the whole plan** (2026100515): a plan whose pending competencies fell outside the five trail
+  steps on the card said "Access".
+- **Each favourite star is named after its card** (2026100515): "Favourite: <name>", the same whether pressed or not,
+  since `aria-pressed` says the state. Every star of a list read alike, and the name changed with the state. The
+  tooltip still says what a press does. `favouritearialabel` carries the new name in `get_block_dataset` and in the
+  cards of `plan_cards::for_user()`.
+- **A trail step pressed with Ctrl, Cmd, Shift or Alt opens where the browser puts it** (2026100515) instead of
+  replacing the page.
+- **Only a plan's own learner stores a return context** (2026100515): `block_dimensions_set_return_context` accepted
+  anyone core lets read the plan, so a reviewer got a "Return to plan" button for another person's plan, which
+  `local_dimensions`' own pages never offer. It answers `success: false` for them.
+- **The settings name the tag fields as the site does** (2026100515): "Tag 1" and "Tag 2", the names `local_dimensions`
+  gives the fields, in place of the internal `tag1` and `tag2` and of "Year" and "Category".
+- **Fewer statements per plan card** (2026100515): the contexts of the templates and of the trail competencies, and the
+  images taken from a plan's first competency, are read in one batch for all the cards drawn; each plan used to cost up
+  to six reads of its own. Marking a competency as a favourite looks it up in three statements at most, not in a full
+  read of every plan. No database changes.
 - **Names are plain text on a site that has switched off "Remove HTML tags from all activity names"**
-  (`formatstringstriptags`; 2026100510). `format_string()` returns HTML there even with escaping off, so "R&D" was
+  (`formatstringstriptags`; 2026100514). `format_string()` returns HTML there even with escaping off, so "R&D" was
   drawn as "R&amp;D" and a plan or competency name with a tag failed the whole response of
   `block_dimensions_get_block_dataset`. Names are formatted by the new `local\plaintext` helper, held by a test that
   scans the plugin. Nothing changes with the setting on. No database changes.
-- **Tag values on the cards are plain text** (2026100512). `tag1`, `tag2` and `tags[].value` carried the select
+- **Tag values on the cards are plain text** (2026100513). `tag1`, `tag2` and `tags[].value` carried the select
   field's option as stored, so an option holding markup, or a `<` followed by anything but a space, failed the whole
   response of `block_dimensions_get_block_dataset` and the block did not load, and a multilang option was drawn with
   its markup. They are now formatted like the names on the cards, in the fields' configuration context, which also
@@ -43,7 +71,7 @@ All notable changes to this project will be documented in this file.
 
 ### Changed
 
-- **The favourite star takes its dark colour from the theme** (2026100511, D198): the star's colour token reads
+- **The favourite star takes its dark colour from the theme** (2026100510, D198): the star's colour token reads
   the family token `--dimensions-favourite` first, with `#e8590c` as its fallback, and neither dark rule (the
   activation rule and the inert OS-preference block) gives it a colour of its own any more. Under
   theme_dimensions the theme decides the dark star: core's orange under core's dark palette, the light hue under

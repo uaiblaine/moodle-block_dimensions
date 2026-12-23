@@ -95,6 +95,12 @@
     }}
     <nav aria-label="{{#str}}landmark_plans, block_dimensions{{/str}}">
         <ul class="row list-unstyled dims-plan-grid" role="list" data-cards-type="plan"></ul>
+        <div class="dims-section-empty" data-section-empty="plan" style="display:none;">
+            <p class="text-muted small mb-2">{{#str}}resultsnonefound, block_dimensions{{/str}}</p>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-empty-clear="plan">
+                {{#str}}clearfilters, block_dimensions{{/str}}
+            </button>
+        </div>
     </nav>
 
     {{#showsectionheaders}}
@@ -107,6 +113,12 @@
     {{/competencyline}}
     <nav aria-label="{{#str}}landmark_competencies, block_dimensions{{/str}}">
         <ul class="row list-unstyled" role="list" data-cards-type="competency"></ul>
+        <div class="dims-section-empty" data-section-empty="competency" style="display:none;">
+            <p class="text-muted small mb-2">{{#str}}resultsnonefound, block_dimensions{{/str}}</p>
+            <button type="button" class="btn btn-sm btn-outline-secondary" data-empty-clear="competency">
+                {{#str}}clearfilters, block_dimensions{{/str}}
+            </button>
+        </div>
     </nav>
 
     <p class="text-muted small dims-empty-state" style="display:none;"></p>
