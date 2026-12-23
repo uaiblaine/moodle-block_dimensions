@@ -999,6 +999,66 @@ MUTANTS = [
         ),
     ),
     mutant(
+        'fold-under-the-press', 'filter_line.js', ['press fold'],
+        'The search folds while the press is still down.',
+        lines('            press.after(() => closeSearch(false));'),
+        lines('            closeSearch(false);'),
+    ),
+    mutant(
+        'fold-on-the-release', 'filter_line.js', ['press fold'],
+        'The search folds on the release, before the click.',
+        lines('            timer = window.setTimeout(end, CLICK_WAIT);'),
+        lines('            timer = window.setTimeout(end, 0);'),
+    ),
+    mutant(
+        'fold-never-without-a-click', 'filter_line.js', ['press fold'],
+        'A press that ends in no click leaves the search open.',
+        lines('            timer = window.setTimeout(end, CLICK_WAIT);'),
+        lines('            timer = 0;'),
+    ),
+    mutant(
+        'fold-outlives-the-opening', 'filter_line.js', ['press fold'],
+        'A fold that waited closes the search opened again.',
+        lines('            press.forget();'),
+        lines('            void press;'),
+    ),
+    mutant(
+        'fold-not-on-tab', 'filter_line.js', ['press fold'],
+        'Tab leaves the fold waiting.',
+        lines('                end();'),
+        lines('                void end;'),
+    ),
+    mutant(
+        'chip-drawn-anew-under-its-press', 'filter_line.js', ['press chip'],
+        'Every paint draws new chips, so the fold a press waited for loses it.',
+        lines('                const before = state.chips.find((entry) => entry.key === key && entry.label === label);'),
+        lines('                const before = null;'),
+    ),
+    mutant(
+        'chips-found-by-their-words', 'filter_line.js', ['press chip'],
+        'Two filters with one value share a button.',
+        lines('                const before = state.chips.find((entry) => entry.key === key && entry.label === label);'),
+        lines('                const before = state.chips.find((entry) => entry.label === label);'),
+    ),
+    mutant(
+        'ghost-count-from-the-loaded-plans', 'filters.js', ['ghost count'],
+        'The plan ghost card counts the plans not loaded, so a released star is left out.',
+        lines("                ? state.totalplans - state.favouriteCountPlan"),
+        lines("                ? state.totalplans - state.rawDataset.plancards.length"),
+    ),
+    mutant(
+        'ghost-count-from-the-loaded-competencies', 'filters.js', ['ghost count'],
+        'The competency ghost card counts the cards not loaded, so a released star is left out.',
+        lines("                : state.totalcompetencies - state.favouriteCountCompetency;"),
+        lines("                : state.totalcompetencies - state.rawDataset.competencycards.length;"),
+    ),
+    mutant(
+        'ghost-card-redrawn-drops-the-focus', 'filters.js', ['ghost count'],
+        'A ghost card drawn again loses the focus it had.',
+        lines("                if (heldType === type) {"),
+        lines("                if (heldType === null) {"),
+    ),
+    mutant(
         'ghost-card-drops-the-focus', 'filters.js', ['ghost focus'],
         'The ghost card goes and takes the focus with it.',
         lines(

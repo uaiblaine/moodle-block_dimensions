@@ -135,10 +135,10 @@ missing, so an `amd/src` edit reaches the page only after
 silently tests the old build.
 
 **Run `tests/jsharness/run.sh --mutants` before committing any `amd/src` change.**
-It is a headless-Chromium suite over the real modules (264 checks: web service
+It is a headless-Chromium suite over the real modules (287 checks: web service
 calls stay pending until a scenario settles them, so it reaches orderings Behat
 cannot - a failed switch under a typed search, a retry over a late response),
-and the mutant mode re-breaks every fix it pins (90 mutants) and fails if any
+and the mutant mode re-breaks every fix it pins (100 mutants) and fails if any
 survives or no longer applies. A `NOT APPLIED` line means a guarded pattern moved
 and its mutant must be ported in `tests/jsharness/mutants.py`. It reads `amd/src`
 directly (`runner.py` also copies `filter_line.js`), so it needs no grunt run and says nothing about a stale `amd/build`;
@@ -244,6 +244,10 @@ docs/proposals/              To-be designs and the decisions behind them, one
   - A section's search reaches only its own cards. Typing releases that section's star, so a
     search reaches every card, keeping the two-phase rule.
   - Line controls are 44px. Nothing is remembered between visits.
+  - **Leaving the search folds it with the click, never under the pointer** (`leaveSearch()`, `followPress()`): the fold
+    brings the chips row in and moves the cards, and a card that moves between press and release loses its click. A new
+    way of leaving the search calls `leaveSearch()`, not `closeSearch(false)`. The fold paints the chips row before the
+    click's handlers, so a chip keeps its button from one paint to the next, found by its filter's key.
   - `filter_line.js` is plain AMD `define`, one instance per line (`create()`).
   - The code is written to travel to the 405/501/502 branches: no 8.3-only syntax, plugin-owned
     class names, no Bootstrap data-API.
@@ -384,6 +388,8 @@ than quietly serving the active one. Facts worth keeping:
   while a pending load can still add its cards. `.dims-empty-state` speaks for the whole block and
   only when neither section holds a card. Only `[data-results-status]` is a live region; the
   visible lines are not, or a search that found nothing was announced twice.
+- **The ghost card counts from the favourites, never from the cards loaded.** A released star's card is
+  still loaded, and the ghost card brings it back too.
 - **A control that leaves hands the focus on.** A removed favourite goes to the next card's star
   (`focusNeighbourStar()`); a list drawn again after a load gives the focus back through
   `state.focusRequest` (`settleFocusRequest()`), which does nothing once the reader has moved on.
@@ -435,6 +441,9 @@ stylelint - they read syntax, and what broke was geometry - and both are now pin
   wrapper's `overflow: hidden` cut the pills in half on the horizontal card. Put stacking in that
   rule, never position. The test strips CSS comments before matching, because its own first draft
   read a comment naming the selector as though it were the rule.
+- **The trail steps have no least width, so five always fit the card.** `min-width: 60px` overflowed a
+  278px card. The label breaks between words or by `hyphens: auto` and ends a longer word in an ellipsis;
+  Chrome does not hyphenate a capitalised English word, so never add `overflow-wrap` outside the focus rule.
 - **A trail label is two lines at 0.75rem, as wide as its item, at every width.** Its whole name is the
   title inside `a.trail-item-link` and un-clamps on `:focus-visible`. With `enable_trail_links` off
   the items lie under the stretched link, where no hover reaches them, so they carry no title.
