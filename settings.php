@@ -25,12 +25,6 @@
 defined('MOODLE_INTERNAL') || die();
 
 if ($ADMIN->fulltree) {
-    // Display mode options for filters.
-    $displaymodeoptions = [
-        'dropdown' => get_string('displaymode_dropdown', 'block_dimensions'),
-        'tabs' => get_string('displaymode_tabs', 'block_dimensions'),
-    ];
-
     // -----------------------------------------------------------------------
     // 1. Display Settings — Visibility.
     // -----------------------------------------------------------------------
@@ -114,30 +108,12 @@ if ($ADMIN->fulltree) {
         0
     ));
 
-    // Competency tag1 display mode.
-    $settings->add(new admin_setting_configselect(
-        'block_dimensions/competency_tag1_displaymode',
-        get_string('competency_tag1_displaymode', 'block_dimensions'),
-        get_string('competency_tag1_displaymode_desc', 'block_dimensions'),
-        'tabs',
-        $displaymodeoptions
-    ));
-
     // Enable competency tag2 filter.
     $settings->add(new admin_setting_configcheckbox(
         'block_dimensions/enable_competency_tag2_filter',
         get_string('enable_competency_tag2_filter', 'block_dimensions'),
         get_string('enable_competency_tag2_filter_desc', 'block_dimensions'),
         0
-    ));
-
-    // Competency tag2 display mode.
-    $settings->add(new admin_setting_configselect(
-        'block_dimensions/competency_tag2_displaymode',
-        get_string('competency_tag2_displaymode', 'block_dimensions'),
-        get_string('competency_tag2_displaymode_desc', 'block_dimensions'),
-        'tabs',
-        $displaymodeoptions
     ));
 
     // -----------------------------------------------------------------------
@@ -157,30 +133,12 @@ if ($ADMIN->fulltree) {
         0
     ));
 
-    // Plan tag1 display mode.
-    $settings->add(new admin_setting_configselect(
-        'block_dimensions/plan_tag1_displaymode',
-        get_string('plan_tag1_displaymode', 'block_dimensions'),
-        get_string('plan_tag1_displaymode_desc', 'block_dimensions'),
-        'tabs',
-        $displaymodeoptions
-    ));
-
     // Enable plan tag2 filter.
     $settings->add(new admin_setting_configcheckbox(
         'block_dimensions/enable_plan_tag2_filter',
         get_string('enable_plan_tag2_filter', 'block_dimensions'),
         get_string('enable_plan_tag2_filter_desc', 'block_dimensions'),
         0
-    ));
-
-    // Plan tag2 display mode.
-    $settings->add(new admin_setting_configselect(
-        'block_dimensions/plan_tag2_displaymode',
-        get_string('plan_tag2_displaymode', 'block_dimensions'),
-        get_string('plan_tag2_displaymode_desc', 'block_dimensions'),
-        'tabs',
-        $displaymodeoptions
     ));
 
     // -----------------------------------------------------------------------

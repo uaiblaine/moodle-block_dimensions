@@ -1,0 +1,141 @@
+<?php
+// This file is part of Moodle - http://moodle.org/
+//
+// Moodle is free software: you can redistribute it and/or modify
+// it under the terms of the GNU General Public License as published by
+// the Free Software Foundation, either version 3 of the License, or
+// (at your option) any later version.
+//
+// Moodle is distributed in the hope that it will be useful,
+// but WITHOUT ANY WARRANTY; without even the implied warranty of
+// MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+// GNU General Public License for more details.
+//
+// You should have received a copy of the GNU General Public License
+// along with Moodle.  If not, see <http://www.gnu.org/licenses/>.
+
+namespace block_dimensions\local\dimensionskit;
+
+use core\output\pix_icon;
+
+/**
+ * What the filter bar needs from the server: its words in the page's language and its icons, rendered.
+ *
+ * A surface puts export() in its props as "assets". The icons are core's pix keys, so a theme's icon map and its pix
+ * overrides reach the bar; the client writes them as HTML, and takes HTML from nowhere else.
+ *
+ * Generated copy of local_dimensionskit: change it there and run mdl kit sync, never here.
+ *
+ * @package    block_dimensions
+ * @copyright  2026 Anderson Blaine
+ * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ */
+class assets {
+    /**
+     * The automatic view: a table beside two cards, which is what it chooses between.
+     *
+     * Font Awesome has no glyph of it, and a pix file would be an image, which takes no colour from its button.
+     */
+    private const AUTO_ICON = '<svg class="icon" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5"'
+        . ' stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">'
+        . '<path d="M2 3h7v10H2zM11 3h3v4h-3zM11 9h3v4h-3z"/></svg>';
+
+    /**
+     * The words and the icons.
+     *
+     * A surface may add icons of its own under keys of its own, rendered by the same renderer and never from text a
+     * user wrote.
+     *
+     * @return array strings and icons, each name => value.
+     */
+    public static function export(): array {
+        return ['strings' => self::strings(), 'icons' => self::icons()];
+    }
+
+    /**
+     * The Font Awesome icons behind the pix keys core has no glyph for.
+     *
+     * The plugin's own icon map callback returns it. There is no pix file behind these keys: they are drawn by the
+     * themes that render icons through Font Awesome.
+     *
+     * @return array Icon name => Font Awesome class.
+     */
+    public static function icon_map(): array {
+        return [
+            'block_dimensions:cards' => 'fa-grip',
+            'block_dimensions:columns' => 'fa-table-columns',
+            'block_dimensions:list' => 'fa-list',
+        ];
+    }
+
+    /**
+     * The words, with their placeholders: the client fills them, since only it knows the values.
+     *
+     * @return array Name => string.
+     */
+    private static function strings(): array {
+        return [
+            'allgroupings' => get_string('kit_allgroupings', 'block_dimensions'),
+            'alwaysshown' => get_string('kit_alwaysshown', 'block_dimensions'),
+            'any' => get_string('kit_any', 'block_dimensions'),
+            'cards' => get_string('kit_cards', 'block_dimensions'),
+            'clearall' => get_string('kit_clearall', 'block_dimensions'),
+            'clearfilters' => get_string('kit_clearfilters', 'block_dimensions'),
+            'cleartext' => get_string('kit_cleartext', 'block_dimensions'),
+            'columns' => get_string('kit_columns', 'block_dimensions'),
+            'columnsets' => get_string('kit_columnsets', 'block_dimensions'),
+            'count' => get_string('kit_count', 'block_dimensions'),
+            'defaultcolumns' => get_string('kit_defaultcolumns', 'block_dimensions'),
+            'download' => get_string('kit_download', 'block_dimensions'),
+            'facetchip' => get_string('kit_facetchip', 'block_dimensions'),
+            'favourites' => get_string('kit_favourites', 'block_dimensions'),
+            'favouritescount' => get_string('kit_favouritescount', 'block_dimensions'),
+            'filters' => get_string('kit_filters', 'block_dimensions'),
+            'filtersinforce' => get_string('kit_filtersinforce', 'block_dimensions'),
+            'grouping' => get_string('kit_grouping', 'block_dimensions'),
+            'list' => get_string('kit_list', 'block_dimensions'),
+            'more' => get_string('kit_more', 'block_dimensions'),
+            'moregrouping' => get_string('kit_moregrouping', 'block_dimensions'),
+            'new' => get_string('kit_new', 'block_dimensions'),
+            'nomatch' => get_string('kit_nomatch', 'block_dimensions'),
+            'removefilter' => get_string('kit_removefilter', 'block_dimensions'),
+            'resetwidths' => get_string('kit_resetwidths', 'block_dimensions'),
+            'searchchip' => get_string('kit_searchchip', 'block_dimensions'),
+            'searchoptions' => get_string('kit_searchoptions', 'block_dimensions'),
+            'show' => get_string('kit_show', 'block_dimensions'),
+            'showcount' => get_string('kit_showcount', 'block_dimensions'),
+            'startfilter' => get_string('kit_startfilter', 'block_dimensions'),
+            'table' => get_string('kit_table', 'block_dimensions'),
+            'view' => get_string('kit_view', 'block_dimensions'),
+            'viewauto' => get_string('kit_viewauto', 'block_dimensions'),
+            'viewautohint' => get_string('kit_viewautohint', 'block_dimensions'),
+        ];
+    }
+
+    /**
+     * The icons, each decorative: the control it is in has the name.
+     *
+     * @return array Name => HTML.
+     */
+    private static function icons(): array {
+        global $OUTPUT;
+
+        return [
+            'auto' => self::AUTO_ICON,
+            'cards' => $OUTPUT->render(new pix_icon('cards', '', 'block_dimensions')),
+            'chevron' => $OUTPUT->render(new pix_icon('t/expanded', '')),
+            'columns' => $OUTPUT->render(new pix_icon('columns', '', 'block_dimensions')),
+            'download' => $OUTPUT->render(new pix_icon('t/download', '')),
+            'eraser' => $OUTPUT->render(new pix_icon('e/clear_formatting', '')),
+            'filter' => $OUTPUT->render(new pix_icon('i/filter', '')),
+            'list' => $OUTPUT->render(new pix_icon('list', '', 'block_dimensions')),
+            'remove' => $OUTPUT->render(new pix_icon('e/cancel', '')),
+            'reset' => $OUTPUT->render(new pix_icon('t/reset', '')),
+            'search' => $OUTPUT->render(new pix_icon('i/search', '')),
+            'star' => $OUTPUT->render(new pix_icon('i/star-o', '')),
+            'staron' => $OUTPUT->render(new pix_icon('i/star', '')),
+            'table' => $OUTPUT->render(new pix_icon('e/table', '')),
+            'tick' => $OUTPUT->render(new pix_icon('i/checked', '')),
+        ];
+    }
+}

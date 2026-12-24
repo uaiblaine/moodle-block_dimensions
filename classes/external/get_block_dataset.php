@@ -256,8 +256,6 @@ class get_block_dataset extends external_api {
             'plan' => new external_single_structure([
                 'tag1enabled' => new external_value(PARAM_BOOL, 'Plan tag1 enabled'),
                 'tag2enabled' => new external_value(PARAM_BOOL, 'Plan tag2 enabled'),
-                'tag1displaymode' => new external_value(PARAM_TEXT, 'Plan tag1 display mode'),
-                'tag2displaymode' => new external_value(PARAM_TEXT, 'Plan tag2 display mode'),
                 'tag1label' => new external_value(
                     PARAM_TEXT,
                     'Custom label for plan tag1 filter (admin-configured custom field name)',
@@ -276,8 +274,6 @@ class get_block_dataset extends external_api {
             'competency' => new external_single_structure([
                 'tag1enabled' => new external_value(PARAM_BOOL, 'Competency tag1 enabled'),
                 'tag2enabled' => new external_value(PARAM_BOOL, 'Competency tag2 enabled'),
-                'tag1displaymode' => new external_value(PARAM_TEXT, 'Competency tag1 display mode'),
-                'tag2displaymode' => new external_value(PARAM_TEXT, 'Competency tag2 display mode'),
                 'tag1label' => new external_value(
                     PARAM_TEXT,
                     'Custom label for competency tag1 filter (admin-configured custom field name)',

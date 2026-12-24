@@ -39,6 +39,8 @@ use core_privacy\local\request\writer;
  * This plugin stores user favourites (learning plans and competencies) via the
  * core_favourites subsystem. All favourites are created in the user's own user
  * context with component "block_dimensions" and itemtype "plan" or "competency".
+ * It also keeps one user preference, the plan status last chosen; core deletes a
+ * user's preferences with the user.
  *
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
@@ -46,9 +48,13 @@ use core_privacy\local\request\writer;
 class provider implements
     \core_privacy\local\metadata\provider,
     \core_privacy\local\request\core_userlist_provider,
-    \core_privacy\local\request\plugin\provider {
+    \core_privacy\local\request\plugin\provider,
+    \core_privacy\local\request\user_preference_provider {
     /** @var string Frankenstyle component name used by this plugin. */
     private const string COMPONENT = 'block_dimensions';
+
+    /** @var string The one preference the block keeps; see block_dimensions_user_preferences(). */
+    private const string PREFERENCE = 'block_dimensions_planstatus';
 
     /** @var string[] Item types in core_favourites; keep in step with {@see \block_dimensions\external\toggle_favourite}. */
     private const array ITEMTYPES = ['plan', 'competency'];
@@ -66,7 +72,29 @@ class provider implements
             [],
             'privacy:metadata:favourites'
         );
+        $collection->add_user_preference(
+            self::PREFERENCE,
+            'privacy:metadata:preference:planstatus'
+        );
         return $collection;
+    }
+
+    /**
+     * Export the plan status the user last chose.
+     *
+     * @param int $userid The user.
+     */
+    #[\Override]
+    public static function export_user_preferences(int $userid) {
+        $status = get_user_preferences(self::PREFERENCE, null, $userid);
+        if ($status !== null) {
+            writer::export_user_preference(
+                self::COMPONENT,
+                self::PREFERENCE,
+                $status,
+                get_string('privacy:metadata:preference:planstatus', 'block_dimensions')
+            );
+        }
     }
 
     /**

@@ -13,8 +13,8 @@ description: |
   - **Competency cards** that lead straight to each competency's courses.
   - **A status scope** for plans: Active, In review and Completed, each loaded when first asked
     for. A completed plan shows the ratings Moodle froze when it was completed.
-  - **A filter line per section**: search, a favourites star and a Filters panel with counts and
-    chips, folding down to a phone with the panel as a bottom sheet.
+  - **A filter bar per section**: the number of cards, a favourites star, a Filters panel with counts
+    and chips, and a search with suggestions, down to a phone with the panel as a bottom sheet.
   - **Favourites first**: the first paint asks only for starred cards; the rest load on demand.
   - **A page of its own**, optional, that can be offered as the site start page.
   - Follows Moodle's dark mode and the `theme_dimensions` family tokens; built for performance
@@ -23,7 +23,8 @@ description: |
   Requires core competencies enabled and the `local_dimensions` plugin from the branch for the
   same Moodle version. One branch per Moodle version: 4.5, 5.1, 5.2 and 5.3. No database tables of
   its own. Personal data: the cards a learner stars are kept as favourites in core's `favourite`
-  table until unstarred, deleted by a privacy request or the plugin's uninstall; a short-lived
+  table until unstarred, deleted by a privacy request or the plugin's uninstall; the plan status they
+  chose last is a user preference, deleted with the account or the plugin's uninstall; a short-lived
   "return to plan" hint lives in the login session. All of it is exported and deleted through the
   Privacy API.
 labels:
@@ -38,4 +39,4 @@ screenshots:
   - path: docs/screenshots/camp/02-status-completed.png
     caption: "The Completed bucket of the plans section, each card with its status chip, frozen trail and View plan button"
   - path: docs/screenshots/camp/03-filter-chips.png
-    caption: "Competency cards narrowed by two filters, shown as chips under the filter line with Clear all"
+    caption: "Competency cards narrowed by two filters, shown as chips under the filter bar with Clear all"

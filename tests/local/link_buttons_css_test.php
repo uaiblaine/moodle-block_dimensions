@@ -19,12 +19,10 @@ namespace block_dimensions\local;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
- * The block's link buttons carry no underline, at rest or hovered, in either colour mode (D175, D176).
+ * The block draws no .btn-link.
  *
- * The block draws one: the chips row's "Clear all", a plain button that reads in the ink at rest and in the brand's
- * ink under the pointer. Being no .btn-link, neither core's dark-mode underline of a region's links nor Bootstrap's
- * .btn-link:hover reaches it; the scan fails on the first .btn-link the block draws, which would need the weights of
- * the Design System's "Link button".
+ * Core underlines a region's links in its dark mode, and Bootstrap a .btn-link under the pointer; an action drawn as a
+ * link takes the weights of the Design System's "Link button" instead, as the kit's "Clear all" does.
  *
  * @package    block_dimensions
  * @category   test
@@ -32,84 +30,28 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 #[CoversNothing]
-final class link_buttons_css_test extends \advanced_testcase {
-    /** @var string The class of the chips row's "Clear all". */
-    private const CLEARALL = '.block_dimensions .dims-line-clearall';
-
+final class link_buttons_css_test extends \basic_testcase {
     /**
-     * The stylesheet's rules, comments blanked, as [selector list, body] pairs.
-     *
-     * @return array The rules, each [array of selectors, body].
-     */
-    private function rules(): array {
-        $css = (string) file_get_contents(dirname(__DIR__, 2) . '/styles.css');
-        $css = (string) preg_replace('~/\*.*?\*/~s', '', $css);
-        preg_match_all('~([^{}]+)\{([^{}]*)\}~', $css, $matches, PREG_SET_ORDER);
-        return array_map(
-            static fn(array $rule): array => [array_map('trim', explode(',', $rule[1])), $rule[2]],
-            $matches
-        );
-    }
-
-    /**
-     * The block draws no .btn-link, and the template and the module both name "Clear all".
+     * No template, script or class names the class.
      *
      * @return void
      */
-    public function test_the_block_draws_no_btn_link_and_one_clear_all(): void {
+    public function test_the_block_draws_no_btn_link(): void {
         $root = dirname(__DIR__, 2);
         $btnlinks = [];
-        $clearall = [];
+        $read = 0;
         foreach (['templates', 'amd/src', 'js/esm/src', 'classes'] as $dir) {
-            if (!is_dir("{$root}/{$dir}")) {
-                continue;
-            }
-            $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("{$root}/{$dir}"));
-            foreach ($files as $file) {
+            foreach (new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator("$root/$dir")) as $file) {
                 if (!$file->isFile() || !preg_match('~\.(mustache|js|ts|tsx|php)$~', $file->getFilename())) {
                     continue;
                 }
-                $where = substr($file->getPathname(), strlen($root) + 1);
-                $text = (string) file_get_contents($file->getPathname());
-                if (preg_match('~\bbtn-link\b~', $text)) {
-                    $btnlinks[] = $where;
-                }
-                if (preg_match('~dims-line-clearall|dims-clear-all~', $text)) {
-                    $clearall[] = $where;
+                $read++;
+                if (preg_match('~\bbtn-link\b~', file_get_contents($file->getPathname()))) {
+                    $btnlinks[] = substr($file->getPathname(), strlen($root) + 1);
                 }
             }
         }
-        $this->assertSame([], $btnlinks, 'A .btn-link needs the weights of the Design System\'s "Link button".');
-        sort($clearall);
-        $this->assertSame(['amd/src/filter_line.js', 'templates/filter_line.mustache'], $clearall);
-    }
-
-    /**
-     * "Clear all" reads in the ink at rest and in the brand's ink hovered, and no rule underlines it.
-     *
-     * @return void
-     */
-    public function test_clear_all_has_no_underline_and_changes_its_ink(): void {
-        $own = [];
-        $hover = [];
-        $named = '';
-        foreach ($this->rules() as [$selectors, $body]) {
-            if ($selectors === [self::CLEARALL]) {
-                $own[] = $body;
-            }
-            if ($selectors === [self::CLEARALL . ':hover']) {
-                $hover[] = $body;
-            }
-            if (str_contains(implode(',', $selectors), 'dims-line-clearall')) {
-                $named .= $body;
-            }
-        }
-        $this->assertCount(1, $own, 'Precondition: the base rule of "Clear all" stands alone.');
-        $this->assertStringContainsString('color: var(--block-dimensions-ink);', $own[0]);
-        $this->assertStringContainsString('text-decoration: none;', $own[0]);
-        $this->assertCount(1, $hover, 'Precondition: one hover rule of "Clear all".');
-        $this->assertStringContainsString('color: var(--block-dimensions-brand-ink);', $hover[0]);
-        $this->assertStringContainsString('text-decoration: none;', $hover[0]);
-        $this->assertStringNotContainsString('underline', $named, 'No rule underlines "Clear all".');
+        $this->assertGreaterThan(20, $read);
+        $this->assertSame([], $btnlinks);
     }
 }
