@@ -8,7 +8,7 @@
     "camp": true,
     "actions": [
       {
-        "wait-for": ".dims-filter-tab"
+        "wait-for": ".block-dimensions-kit-bar"
       },
       {
         "wait": 800
@@ -24,10 +24,10 @@
     "camp": true,
     "actions": [
       {
-        "wait-for": "[data-status-filter=\"complete\"]"
+        "wait-for": "[data-bar-type=\"plan\"] [role=\"radio\"]:last-of-type"
       },
       {
-        "click": "[data-status-filter=\"complete\"]"
+        "click": "[data-bar-type=\"plan\"] [role=\"radio\"]:last-of-type"
       },
       {
         "wait": 1500
@@ -39,32 +39,32 @@
     "user": "demo.student",
     "theme": "boost",
     "url": "/blocks/dimensions/index.php",
-    "caption": "Competency cards narrowed by two filters, shown as chips under the filter line with Clear all",
+    "caption": "Competency cards narrowed by two filters, shown as chips under the filter bar with Clear all",
     "camp": true,
     "actions": [
       {
-        "wait-for": "[data-fav-star=\"competency\"]"
+        "wait-for": "[data-bar-type=\"competency\"] [aria-pressed]"
       },
       {
-        "click": "[data-fav-star=\"competency\"]"
+        "click": "[data-bar-type=\"competency\"] [aria-pressed]"
       },
       {
         "wait": 2000
       },
       {
-        "click": "[data-line-type=\"competency\"] [data-action=\"dims-filters-toggle\"]"
+        "click": "[data-bar-type=\"competency\"] [aria-controls$=\"-filters\"]"
       },
       {
-        "wait-for": "[data-filters-type=\"competency\"] [data-filter-value=\"Digital\"]"
+        "wait-for": "[id$=\"-competency-filters\"]:not([hidden])"
       },
       {
-        "click": "[data-filters-type=\"competency\"] [data-filter-value=\"Digital\"]"
+        "click": "[id$=\"-competency-filters\"] .block-dimensions-kit-fpanel-group:nth-of-type(1) [role=\"radio\"]:nth-of-type(2)"
       },
       {
-        "click": "[data-filters-type=\"competency\"] [data-filter-value=\"Elective\"]"
+        "click": "[id$=\"-competency-filters\"] .block-dimensions-kit-fpanel-group:nth-of-type(2) [role=\"radio\"]:nth-of-type(2)"
       },
       {
-        "click": "[data-line-type=\"competency\"] [data-action=\"dims-panel-show\"]"
+        "click": "[id$=\"-competency-filters\"] .btn-primary"
       },
       {
         "wait": 1500

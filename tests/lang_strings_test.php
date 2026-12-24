@@ -27,7 +27,7 @@ namespace block_dimensions;
 use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
- * The English and Brazilian Portuguese packs in lockstep, sorted, saying the filter line's words.
+ * The English and Brazilian Portuguese packs in lockstep, sorted, saying the filter bar's words.
  *
  * The validate gate checks the order of the English pack only; the lockstep, the Portuguese order and
  * the contract's words (moodle-dev/docs/filter-line/CONTRACT.md, section 7) are nobody's but this
@@ -68,23 +68,22 @@ final class lang_strings_test extends \basic_testcase {
     }
 
     /**
-     * The filter line says the contract's words in both languages.
+     * The filter bar says the contract's words in both languages.
      *
      * Changes that must make it fail: any of these words changed in either pack.
      *
      * @return void
      */
-    public function test_the_filter_line_says_the_contracts_words(): void {
+    public function test_the_filter_bar_says_the_contracts_words(): void {
         $words = [
-            'line_clear_all' => ['Clear all', 'Limpar tudo'],
-            'line_clear_text' => ['Clear text', 'Limpar texto'],
-            'line_close_search' => ['Close search', 'Fechar busca'],
-            'line_favourites' => ['Favourites', 'Favoritos'],
-            'line_filters' => ['Filters', 'Filtros'],
-            'line_search_competencies_placeholder' => ['Search competencies…', 'Buscar competências…'],
-            'line_search_plans_placeholder' => ['Search plans…', 'Buscar planos…'],
-            'line_suggest_filters' => ['Filters', 'Filtros'],
-            'line_suggest_start' => ['Start with a filter', 'Comece por um filtro'],
+            'bar_search_competencies' => ['Search competencies…', 'Buscar competências…'],
+            'bar_search_plans' => ['Search plans…', 'Buscar planos…'],
+            'bar_search_short' => ['Search…', 'Buscar…'],
+            'kit_clearall' => ['Clear all', 'Limpar tudo'],
+            'kit_cleartext' => ['Clear text', 'Limpar texto'],
+            'kit_favourites' => ['Favourites', 'Favoritos'],
+            'kit_filters' => ['Filters', 'Filtros'],
+            'kit_startfilter' => ['Start with a filter', 'Comece por um filtro'],
             'clearfilters' => ['Clear filters', 'Limpar filtros'],
         ];
         $en = $this->pack('en');
@@ -111,6 +110,7 @@ final class lang_strings_test extends \basic_testcase {
         $files = array_merge(
             glob($root . '/*.php'),
             glob($root . '/classes/*/*.php'),
+            glob($root . '/classes/*/*/*.php'),
             glob($root . '/classes/*.php'),
             glob($root . '/db/*.php'),
             glob($root . '/templates/*.mustache')

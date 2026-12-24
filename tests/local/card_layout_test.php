@@ -66,6 +66,8 @@ final class card_layout_test extends \basic_testcase {
      */
     protected function styles(): string {
         $css = (string) file_get_contents(__DIR__ . '/../../styles.css');
+        // The kit's generated block is held by the kit's own tests.
+        $css = (string) preg_replace('~/\* mdl kit: start\..*?/\* mdl kit: end\. \*/~s', '', $css);
 
         return (string) preg_replace_callback('~/\*.*?\*/~s', static function (array $m): string {
             return str_repeat("\n", substr_count($m[0], "\n"));
@@ -517,9 +519,7 @@ final class card_layout_test extends \basic_testcase {
      * switched off to none is the exception, and test_switched_off_properties_stay_off_in_every_state()
      * covers it.
      *
-     * Changes that must make it fail: write the raised-contrast tab border, or the reduced-motion
-     * tab transition, as .block_dimensions .dims-filter-tab again; drop the hidden paddle from its
-     * reduced-motion rule; move the plan card's reduced-motion rule, or the card shells'
+     * Changes that must make it fail: move the plan card's reduced-motion rule, or the card shells'
      * raised-contrast or print block, above the plan card's own rules;
      * drop the .block_dimensions ancestor from the plain gradient parts of the print fill, which
      * the .has-custom-bg parts beside them must not be taken to cover.
@@ -779,224 +779,6 @@ final class card_layout_test extends \basic_testcase {
     }
 
     /**
-     * The pill classes amd/src/filters.js draws with a count badge.
-     *
-     * @return array Class names without the leading dot, e.g. dims-status-filter-btn.
-     */
-    private function badge_pills(): array {
-        $js = (string) file_get_contents(__DIR__ . '/../../amd/src/filters.js');
-        preg_match_all('/class="dims-filter-tab (dims-[a-z]+-filter-btn)(?![\w-])/', $js, $matches);
-        $pills = array_values(array_unique($matches[1]));
-        $this->assertNotEmpty($pills, 'No pill class was found in amd/src/filters.js, so this test checks nothing.');
-
-        return $pills;
-    }
-
-    /**
-     * The background a top-level rule with exactly this selector paints.
-     *
-     * @param string $selector The whole selector of the rule, whitespace collapsed.
-     * @return string|null The background value, or null when no such rule paints one.
-     */
-    private function ground(string $selector): ?string {
-        $fill = null;
-        foreach ($this->flat_rules() as $rule) {
-            if ($rule['at'] === '' && $rule['selector'] === $selector) {
-                $declarations = $this->declarations($rule['body']);
-                $fill = $declarations['background-color'] ?? $declarations['background'] ?? $fill;
-            }
-        }
-
-        return $fill;
-    }
-
-    /**
-     * The fill and border that win the cascade on one pill's count badge in one state.
-     *
-     * A selector part applies to the badge when it ends in .dims-filter-count, is in no user-action
-     * state, every class and attribute outside :not() belongs to the badge, to the pill in that
-     * state (.dims-filter-tab, the pill class, role="radio", and .active with aria-checked="true"
-     * when checked or aria-checked="false" when not) or to the block's own containers, and no
-     * :not() excludes something the badge or the pill carries. The border is resolved per
-     * component, so a longhand in a rule that wins overrides that part of the shorthand, and a
-     * shorthand resets whatever it leaves out.
-     *
-     * @param string $pill The pill class, without the leading dot.
-     * @param bool $checked True for a checked pill, false for an unchecked one.
-     * @return array With keys fill, style, width and color, each the winning value or null.
-     */
-    private function winning_badge_style(string $pill, bool $checked): array {
-        $carried = ['.dims-filter-count', '.dims-filter-tab', '.' . $pill, '[role="radio"]'];
-        $carried = array_merge($carried, $checked ? ['.active', '[aria-checked="true"]'] : ['[aria-checked="false"]']);
-        $containers = [
-            '.block_dimensions', '.block-dimensions-content', '.dims-filter-tabs', '.dims-filter-tabs-mask',
-            '.dims-filter-tabs-items',
-        ];
-        $allowed = array_merge($carried, $containers);
-        $winners = [];
-        foreach ($this->flat_rules() as $order => $rule) {
-            if ($rule['at'] !== '') {
-                continue;
-            }
-            foreach (array_map('trim', explode(',', $rule['selector'])) as $part) {
-                if (preg_match(self::STATE_PSEUDO, $part) || !preg_match('/\.dims-filter-count$/', $part)) {
-                    continue;
-                }
-                preg_match_all('/:not\(([^()]*)\)/', $part, $negations);
-                preg_match_all('/[#.][\w-]+|\[[^\]]*\]/', implode(' ', $negations[1]), $negated);
-                preg_match_all('/[#.][\w-]+|\[[^\]]*\]/', (string) preg_replace('/:not\([^()]*\)/', '', $part), $simple);
-                if (array_diff($simple[0], $allowed) || array_intersect($negated[0], $carried)) {
-                    continue;
-                }
-                foreach ($this->declarations($rule['body']) as $property => $value) {
-                    foreach ($this->badge_components($property, $value) as $component => $componentvalue) {
-                        $current = $winners[$component] ?? null;
-                        $samerule = $current !== null && $current[1] === $part && $current[2] === $order;
-                        if ($current === null || $samerule || $this->outranks($part, $order, $current[1], $current[2])) {
-                            $winners[$component] = [$componentvalue, $part, $order];
-                        }
-                    }
-                }
-            }
-        }
-        $style = [];
-        foreach (['fill', 'style', 'width', 'color'] as $component) {
-            $style[$component] = $winners[$component][0] ?? null;
-        }
-
-        return $style;
-    }
-
-    /**
-     * The badge components one declaration sets.
-     *
-     * @param string $property Lower-case property name.
-     * @param string $value Its value.
-     * @return array Component (fill, style, width or color) => value. A border shorthand sets all
-     *               three border components, each it leaves out at its initial value.
-     */
-    private function badge_components(string $property, string $value): array {
-        if ($property === 'background' || $property === 'background-color') {
-            return ['fill' => $value];
-        }
-        if (in_array($property, ['border-style', 'border-width', 'border-color'], true)) {
-            return [substr($property, 7) => $value];
-        }
-        if ($property !== 'border') {
-            return [];
-        }
-        $components = ['style' => 'none', 'width' => 'medium', 'color' => 'currentcolor'];
-        preg_match_all('/[^\s(]+(?:\([^()]*\))?/', $value, $words);
-        foreach ($words[0] as $word) {
-            if (preg_match('/^(?:none|hidden|dotted|dashed|solid|double|groove|ridge|inset|outset)$/i', $word)) {
-                $components['style'] = $word;
-            } else if (preg_match('/^(?:[0-9.]|thin$|medium$|thick$)/i', $word)) {
-                $components['width'] = $word;
-            } else {
-                $components['color'] = $word;
-            }
-        }
-
-        return $components;
-    }
-
-    /**
-     * Why a badge's winning style gives it no shape on its ground, if it does not.
-     *
-     * @param array $style From winning_badge_style().
-     * @param string $ground The ground's background value.
-     * @return array Messages, empty when the fill differs from the ground and the border draws a
-     *               line in a plugin token other than the ground's.
-     */
-    private function shapeless(array $style, string $ground): array {
-        $problems = [];
-        if ($style['fill'] === null || $style['fill'] === $ground) {
-            $problems[] = 'fill ' . ($style['fill'] ?? 'not set');
-        }
-        $drawn = $style['style'] !== null
-            && !preg_match('/^(?:none|hidden)$/i', $style['style'])
-            && !preg_match('/^0(?:[a-z]*)$/i', (string) $style['width'])
-            && preg_match('/^var\(--block-dimensions-[a-z0-9-]+\)$/', (string) $style['color'])
-            && $style['color'] !== $ground;
-        if (!$drawn) {
-            $problems[] = 'border ' . implode(' ', [$style['style'] ?? 'none', $style['width'] ?? '-', $style['color'] ?? '-']);
-        }
-
-        return $problems;
-    }
-
-    /**
-     * A checked pill's count badge keeps a shape against the indicator it sits on.
-     *
-     * A checked pill with no fill of its own sits on the sliding indicator, which paints what the
-     * badge paints at rest, so a badge keeping its rest fill there has no shape. For every pill
-     * class amd/src/filters.js draws, the badge fill that wins the cascade while the pill is checked
-     * must differ from the indicator's. The fill differs only faintly (brand-tint on surface), so
-     * the border that wins must also draw a line, in a plugin token other than the indicator's
-     * fill; colour_tokens_test measures that token. winning_badge_style() says which rules apply.
-     *
-     * Changes that must make it fail: narrow the checked-badge rule to the favourite and show-all
-     * pills again; give it the surface token; delete it; delete its border together with the
-     * resting badge's; draw its border in the surface token; give the status pill's checked badge
-     * border: none, or border-style: none, in a rule of its own. Deleting only its border does not:
-     * the resting badge's border then edges it, in a token colour_tokens_test pins against the
-     * indicator too.
-     *
-     * @return void
-     */
-    public function test_checked_pill_badge_stands_off_the_indicator(): void {
-        $indicator = $this->ground('.block_dimensions .dims-filter-tabs-indicator');
-        $this->assertNotNull($indicator, 'The indicator paints no background, so there is nothing to stand off from.');
-
-        $offenders = [];
-        foreach ($this->badge_pills() as $pill) {
-            foreach ($this->shapeless($this->winning_badge_style($pill, true), $indicator) as $problem) {
-                $offenders[] = $pill . ' (' . $problem . ')';
-            }
-        }
-
-        $this->assertSame(
-            [],
-            $offenders,
-            'A checked pill\'s count badge must not take the indicator\'s fill (' . $indicator . '), and must be '
-                . 'edged in a plugin token other than it, or it has almost no shape: ' . implode('; ', $offenders)
-        );
-    }
-
-    /**
-     * An unchecked pill's count badge keeps a shape against the platter it sits on.
-     *
-     * An unchecked pill paints no fill, so its badge sits on the filter platter. The badge's
-     * surface fill differs from the platter's surface-inset by 1.19:1 in light and 1.41:1 in dark,
-     * so, as on a checked pill, the border that wins must draw a line in a plugin token other than
-     * the platter's fill; colour_tokens_test measures that token against the platter.
-     *
-     * Changes that must make it fail: delete the resting badge's border; draw it in the
-     * surface-inset token; give the fill surface-inset; give an unchecked status pill's badge
-     * border-style: none in a rule of its own.
-     *
-     * @return void
-     */
-    public function test_resting_pill_badge_stands_off_the_platter(): void {
-        $platter = $this->ground('.block_dimensions .block-dimensions-content .dims-filter-tabs');
-        $this->assertNotNull($platter, 'The platter paints no background, so there is nothing to stand off from.');
-
-        $offenders = [];
-        foreach ($this->badge_pills() as $pill) {
-            foreach ($this->shapeless($this->winning_badge_style($pill, false), $platter) as $problem) {
-                $offenders[] = $pill . ' (' . $problem . ')';
-            }
-        }
-
-        $this->assertSame(
-            [],
-            $offenders,
-            'An unchecked pill\'s count badge must not take the platter\'s fill (' . $platter . '), and must be '
-                . 'edged in a plugin token other than it, or it has almost no shape: ' . implode('; ', $offenders)
-        );
-    }
-
-    /**
      * Every transform in the stylesheet is switched off under prefers-reduced-motion: reduce.
      *
      * The hover and press transforms are motion started by interaction (WCAG 2.3.3). Each selector
@@ -1210,5 +992,34 @@ final class card_layout_test extends \basic_testcase {
             array_values(array_unique($positions)),
             'a second position on the strip is how it was knocked back into the flow'
         );
+    }
+
+    /**
+     * A horizontal plan card stacks by its own width: in a block drawer it does, in a row of cards it does not.
+     *
+     * The card wraps, and the image and the body go side by side only where their two bases fit. The sum has to stay
+     * over the width of Boost's block drawer (315px) and within the track the plan grid gives such a card.
+     *
+     * @return void
+     */
+    public function test_a_horizontal_card_stacks_in_a_side_column(): void {
+        $found = [];
+        foreach ($this->flat_rules() as $rule) {
+            if ($rule['at'] === '') {
+                $found[$rule['selector']] = $this->declarations($rule['body']) + ($found[$rule['selector']] ?? []);
+            }
+        }
+        $this->assertSame('row wrap', $found['.block_dimensions .plan-card-horizontal']['flex-flow'] ?? '');
+        $image = $found['.block_dimensions .plan-card-image-wrapper-horizontal']['flex'] ?? '';
+        $body = $found['.block_dimensions .plan-card-body-horizontal']['flex'] ?? '';
+        $this->assertSame(1, preg_match('/^1 0 (\d+)px$/', $image, $imagebase), $image);
+        $this->assertSame(1, preg_match('/^\d{3,} 1 (\d+)rem$/', $body, $bodybase), $body);
+        $grid = $found['.block_dimensions [data-cards-type="plan"]:has(.dims-plan-item-horizontal)'];
+        $floor = $grid['--dims-card-track-min'] ?? '';
+        $this->assertSame(1, preg_match('/^min\((\d+)rem, 100%\)$/', $floor, $track), $floor);
+
+        $sidebyside = (int) $imagebase[1] + 16 * (int) $bodybase[1];
+        $this->assertGreaterThan(315, $sidebyside);
+        $this->assertLessThanOrEqual(16 * (int) $track[1], $sidebyside);
     }
 }

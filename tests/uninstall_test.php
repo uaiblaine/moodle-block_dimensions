@@ -85,4 +85,22 @@ final class uninstall_test extends advanced_testcase {
         $this->assertEquals(0, $DB->count_records('favourite', ['component' => 'block_dimensions']));
         $this->assertEquals(2, $DB->count_records('favourite', ['component' => 'core_course']));
     }
+
+    /**
+     * The uninstall hook deletes the plan status every user last chose, and no other preference.
+     */
+    public function test_uninstall_deletes_the_remembered_plan_status(): void {
+        global $DB;
+        $this->resetAfterTest();
+        foreach ([$this->getDataGenerator()->create_user(), $this->getDataGenerator()->create_user()] as $user) {
+            set_user_preference('block_dimensions_planstatus', 'complete', $user);
+            set_user_preference('block_dimensions_planstatus_kept', 'complete', $user);
+        }
+        $this->assertSame(2, $DB->count_records('user_preferences', ['name' => 'block_dimensions_planstatus']));
+
+        xmldb_block_dimensions_uninstall();
+
+        $this->assertSame(0, $DB->count_records('user_preferences', ['name' => 'block_dimensions_planstatus']));
+        $this->assertSame(2, $DB->count_records('user_preferences', ['name' => 'block_dimensions_planstatus_kept']));
+    }
 }

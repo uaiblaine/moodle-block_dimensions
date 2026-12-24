@@ -7,10 +7,18 @@ survives is the finding. `old` must occur exactly once in the file as it is toda
 whose code has changed fails loudly instead of testing nothing: port it to the new code, or drop it
 when the code it guarded is gone.
 
-One guard has no mutant because removing it changes nothing the page shows: the render token check
-at the start of rerender()'s final pass. A render overtaken by a later one would finish with the
-same shared state the later render finishes with, and one overtaken by a retry meets the
-datasetReady guards of the new session, so without the check no scenario reddens.
+Four guards have no mutant, because removing them changes nothing the page shows:
+
+- The render token check at the start of rerender()'s final pass. A render overtaken by a later one
+  would finish with the same shared state the later render finishes with, and one overtaken by a
+  retry meets the datasetReady guards of the new session.
+- The datasetReady guard of canClaimNoResult(). updateEmptyState() returns before it asks for the
+  block's line, and before the first dataset no section holds a card.
+- The datasetReady guard of drawBars(). The state of a new session holds nothing to filter, so
+  without the guard the bars are hidden, which they are already.
+- The favouritesEnabled condition of showBucketCards(). The kept list it would filter holds
+  favourites alone, no star is drawn to read, and the response that brings the other plans drops
+  the filter.
 
 Development tooling only: excluded from the release zip through .gitattributes.
 """
@@ -43,12 +51,10 @@ MUTANTS = [
         'active-pill-shows-zero', 'filters.js', ['active pill'],
         'A bucket pill with no plan card reads "Active 0".',
         lines(
-            "            } else if (count > 0) {",
-            "                suffix = ' <span class=\"dims-filter-count\">' + count + '</span>';",
+            "            return count > 0 ? Object.assign({count: count}, cell) : cell;",
         ),
         lines(
-            "            } else {",
-            "                suffix = ' <span class=\"dims-filter-count\">' + count + '</span>';",
+            "            return Object.assign({count: count}, cell);",
         ),
     ),
     mutant(
@@ -88,40 +94,6 @@ MUTANTS = [
             "            showBucketCards(state, previous);",
         ),
         '',
-    ),
-    mutant(
-        'status-focus-follows-the-old-pill', 'filters.js', ['status keys'],
-        'After a rebuild, focus goes back to the status pill that had it, which may be unchecked.',
-        lines(
-            "        if (active.matches('.dims-status-filter-btn[data-status-filter]')) {",
-            "            /* Focus goes to the pill the rebuilt group checks, the group's one tab stop, rather",
-            "               than to the pill that had it: that one stays unchecked when it was clicked while",
-            "               another bucket was loading, or when its bucket failed to load. */",
-            "            return {selector: '.dims-status-filter-btn[aria-checked=\"true\"]'};",
-            "        }",
-        ),
-        '',
-    ),
-    mutant(
-        'status-focus-on-the-clicked-pill', 'filters.js', ['status keys'],
-        'After a rebuild, focus goes to the pill clicked rather than to the checked one.',
-        lines(
-            "            return {selector: '.dims-status-filter-btn[aria-checked=\"true\"]'};",
-        ),
-        lines(
-            "            return {selector: '.dims-status-filter-btn[data-status-filter=\"' + "
-            "selectorValue(active.dataset.statusFilter) + '\"]'};",
-        ),
-    ),
-    mutant(
-        'quoted-tag-value-unescaped', 'filters.js', ['quoted tag value'],
-        'A tag value holding a double quote breaks the selector that finds its pill after a rebuild.',
-        lines(
-            "            const value = selectorValue(active.dataset.filterValue || '');",
-        ),
-        lines(
-            "            const value = active.dataset.filterValue || '';",
-        ),
     ),
     mutant(
         'no-result-reads-as-no-cards', 'filters.js', ['no-result wording', 'section result'],
@@ -200,16 +172,6 @@ MUTANTS = [
         ),
     ),
     mutant(
-        'announcement-while-a-bucket-loads', 'filters.js', ['bucket loading'],
-        'The results announcement counts the grid of a bucket that has not arrived.',
-        lines(
-            "            if (state.statusLoading) {",
-            "                return;",
-            "            }",
-        ),
-        '',
-    ),
-    mutant(
         'stale-bucket-response-applied', 'filters.js', ['retry'],
         'A bucket response of the session a retry replaced is applied.',
         lines(
@@ -234,16 +196,6 @@ MUTANTS = [
         lines(
             "                forgetGroupRequest(state, loadPlans, loadCompetencies);",
         ),
-    ),
-    mutant(
-        'status-keys-move-while-busy', 'filter_tabs_nav.js', ['status keys'],
-        'The arrow, Home and End keys move focus off the checked pill while its bucket loads.',
-        lines(
-            "        if (this.itemsEl.querySelector('.dims-filter-tab[aria-busy=\"true\"]')) {",
-            "            return;",
-            "        }",
-        ),
-        '',
     ),
 
     # The loading line.
@@ -316,20 +268,10 @@ MUTANTS = [
         ),
     ),
     mutant(
-        'restored-value-hides-the-clear-button', 'filter_line.js', ['search at load'],
-        'A search value the browser put back in the input gets no eraser.',
-        lines(
-            "                parts.eraser.hidden = field.value === '';",
-        ),
-        lines(
-            "                parts.eraser.hidden = true;",
-        ),
-    ),
-    mutant(
         'load-ignores-the-input-value', 'filters.js', ['search at load'],
-        'A load does not read the search term the input already holds.',
+        'A load does not read the text the bars still hold.',
         lines(
-            "        readSearch(container, state);",
+            "        readSearch(state);",
             "",
             "        // Phase 1: if favourites are enabled, load only favourites first.",
         ),
@@ -348,16 +290,6 @@ MUTANTS = [
         ),
         lines(
             "        // Nothing is known before the session's first dataset arrives: the loading line stands in until then.",
-        ),
-    ),
-    mutant(
-        'announcement-before-the-first-dataset', 'filters.js', ['before the first dataset'],
-        'A search typed before the first dataset announces a result.',
-        lines(
-            "        if (!state.datasetReady || (type === 'plan' && state.statusLoading)) {",
-        ),
-        lines(
-            "        if (type === 'plan' && state.statusLoading) {",
         ),
     ),
 
@@ -547,7 +479,7 @@ MUTANTS = [
     # Favourites disabled by a response in the middle of a session.
     mutant(
         'disabled-favourites-keep-their-filters', 'state.js', ['favourites disabled'],
-        'A response disabling favourites leaves the favourites filters on, with no pill to undo them.',
+        'A response disabling favourites leaves the favourites filters on, with no star to undo them.',
         lines(
             "        if (!state.favouritesEnabled) {",
             "            state.favouriteFilterActive.plan = false;",
@@ -577,17 +509,6 @@ MUTANTS = [
         ),
         lines(
             "                const next = null;",
-        ),
-    ),
-    mutant(
-        'kept-list-under-favourites-while-disabled', 'filters.js', ['favourites disabled'],
-        'The kept Active list comes back under the favourites filter although favourites are disabled.',
-        lines(
-            "        state.favouriteFilterActive.plan = bucket === 'active'",
-            "            && state.favouritesEnabled",
-        ),
-        lines(
-            "        state.favouriteFilterActive.plan = bucket === 'active'",
         ),
     ),
     mutant(
@@ -656,16 +577,6 @@ MUTANTS = [
         lines(
             "                    && (canClaimNoResult(container, state, type) || groupLoadCanAddCards(state, type));",
             "                line.style.display = none ? '' : 'none';",
-        ),
-    ),
-    mutant(
-        'announcement-ignores-pending-loads', 'filters.js', ['pending load holds no-result'],
-        'The results announcement says no result while a load on its way can still add cards.',
-        lines(
-            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type))) {",
-        ),
-        lines(
-            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type) || groupLoadCanAddCards(state, type))) {",
         ),
     ),
     mutant(
@@ -789,43 +700,23 @@ MUTANTS = [
             "                    && !groupLoadCanAddCards(state, type);",
         ),
     ),
+
+
+    # Two blocks on one page.
     mutant(
-        'announcement-ignores-the-ghost-card', 'filters.js', ['ghost card holds no-result'],
-        'The results announcement says no result while a ghost card offers more items.',
+        'one-debounce-for-every-block', 'filters.js', ['two blocks'],
+        'Two blocks on one page share one debounce, and a search in one cancels the other\'s.',
         lines(
-            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type))) {",
+            "                    clearTimeout(searchTimers.get(container));",
+            "                    searchTimers.set(container, setTimeout(() => runSearch(container, state, options), 120));",
         ),
         lines(
-            "                if (TYPES.some((type) => groupLoadCanAddCards(state, type))) {",
+            "                    clearTimeout(searchTimers.get(searchTimers));",
+            "                    searchTimers.set(searchTimers, setTimeout(() => runSearch(container, state, options), 120));",
         ),
     ),
 
-    # The docblock of filter_tabs_nav.js.
-    mutant(
-        'attribution-back-in-the-docblock', 'filter_tabs_nav.js', ['source docblock'],
-        'The module docblock names a design it was adapted from again, in place of its lead-in.',
-        lines(
-            " * Provides:",
-        ),
-        lines(
-            " * Adapted from a pill tab navigation pattern. Provides:",
-        ),
-    ),
-
-    # Announcements of two blocks on one page.
-    mutant(
-        'one-announcement-timer-for-every-block', 'filters.js', ['announcement per block'],
-        'Two blocks on one page share one announcement timer and cancel each other.',
-        lines(
-            "        clearTimeout(resultsAnnounceTimers.get(container));",
-            "        resultsAnnounceTimers.set(container, setTimeout(function() {",
-        ),
-        lines(
-            "        clearTimeout(resultsAnnounceTimers.get(resultsAnnounceTimers));",
-            "        resultsAnnounceTimers.set(resultsAnnounceTimers, setTimeout(function() {",
-        ),
-    ),
-    # The line of each section (stage D2 of the filter line).
+    # The bar of each section.
     mutant(
         'one-search-for-both-sections', 'state.js', ['section line'],
         'Every card is searched with the plans\' text, so a plan search empties the competencies.',
@@ -849,67 +740,333 @@ MUTANTS = [
             "                state.favouriteFilterActive.competency = false;",
         ),
     ),
+
     mutant(
-        'line-shown-before-the-dataset', 'filters.js', ['section line'],
-        'The lines show before the first dataset, with nothing to filter.',
+        'tag-group-loses-its-name', 'filters.js', ['section line'],
+        'A tag group ignores the name the site gave its field.',
         lines(
-            "            toolbar.hidden = !state.datasetReady || !has;",
+            "        return settings[tag + 'label'] || (type === 'plan' ? labels.filterbyplan : labels.filterbycompetency);",
         ),
         lines(
-            "            toolbar.hidden = false;",
+            "        return type === 'plan' ? labels.filterbyplan : labels.filterbycompetency;",
         ),
     ),
     mutant(
-        'dead-tag-option-shown', 'filters.js', ['section line'],
-        'A tag option that would show no card is drawn.',
+        'one-bucket-as-a-choice', 'filters.js', ['bars and the error'],
+        'A scope of one bucket is drawn.',
         lines(
-            "            tab.hidden = value !== '' && count === 0 && !isActive;",
+            "            scope: cells.length < 2 ? null : {label: labels.statusfilter, value: state.planStatus, cells: cells},",
         ),
         lines(
-            "            tab.hidden = false;",
-        ),
-    ),
-    mutant(
-        'badge-never-shown', 'filters.js', ['section line'],
-        'The Filters badge never says how many tags are in force.',
-        lines(
-            "                badge.hidden = count === 0;",
-        ),
-        lines(
-            "                badge.hidden = true;",
+            "            scope: cells.length < 1 ? null : {label: labels.statusfilter, value: state.planStatus, cells: cells},",
         ),
     ),
     mutant(
-        'chip-releases-nothing', 'filters.js', ['section line'],
-        'A chip pressed leaves its filter in force.',
+        'search-drawn-where-it-is-off', 'filters.js', ['bars and the error'],
+        'The bars have a search on a site that turned it off.',
+        lines("            search: !options.searchenabled ? null : {"),
+        lines("            search: {"),
+    ),
+    mutant(
+        'bar-of-a-section-without-cards', 'filters.js', ['bars and the error'],
+        'A section with nothing to filter keeps its place on the page.',
         lines(
-            "                        release: () => {",
-            "                            state.activeFilters[group.field] = '';",
+            "            } else {",
+            "                bars[type].hide();",
+            "            }",
         ),
         lines(
-            "                        release: () => {",
+            "            }",
         ),
     ),
     mutant(
-        'clear-all-keeps-the-tags', 'filters.js', ['section line'],
-        '"Clear all" leaves the section\'s tags in force.',
+        'bucket-on-its-way-counted', 'filters.js', ['bucket loading'],
+        'The plans\' bar counts zero while its bucket is on its way.',
         lines(
-            "                clearAll: () => {",
-            "                    clearTags(state, type);",
+            "        const unsettled = (type === 'plan' && !!state.statusLoading) || (shown === 0 && groupLoadCanAddCards(state, type));",
         ),
         lines(
-            "                clearAll: () => {",
+            "        const unsettled = shown === 0 && groupLoadCanAddCards(state, type);",
         ),
     ),
     mutant(
-        'clear-all-from-one-chip', 'filter_line.js', ['section line'],
-        '"Clear all" is offered beside a single chip.',
+        'zero-counted-while-cards-are-on-their-way', 'filters.js', ['pending load holds no-result'],
+        'A bar counts zero while a load on its way can still add cards.',
         lines(
-            "                parts.clearall.hidden = chips.length < 2;",
+            "        const unsettled = (type === 'plan' && !!state.statusLoading) || (shown === 0 && groupLoadCanAddCards(state, type));",
         ),
         lines(
-            "                parts.clearall.hidden = chips.length < 1;",
+            "        const unsettled = type === 'plan' && !!state.statusLoading;",
         ),
+    ),
+    mutant(
+        'facet-count-without-the-text', 'filters.js', ['counts and the text'],
+        'A tag option counts cards the search hides.',
+        lines(
+            "                    count: countWith(state, type, {[group.field]: value}, true)",
+        ),
+        lines(
+            "                    count: countWith(state, type, {[group.field]: value}, false)",
+        ),
+    ),
+    mutant(
+        'suggestion-count-with-the-text', 'filters.js', ['counts and the text'],
+        'A suggested filter counts with the text it is about to drop.',
+        lines(
+            "                    count: countWith(state, type, {[group.field]: value}, false)",
+        ),
+        lines(
+            "                    count: countWith(state, type, {[group.field]: value}, true)",
+        ),
+    ),
+    mutant(
+        'facets-release-the-other-section', 'filters.js', ['bars share nothing'],
+        'A tag chosen in one bar releases the tags of the other.',
+        lines(
+            "                    ['tag1', 'tag2'].map((tag) => type + '_' + tag).forEach((field) => {",
+        ),
+        lines(
+            "                    ['plan_tag1', 'plan_tag2', 'competency_tag1', 'competency_tag2'].forEach((field) => {",
+        ),
+    ),
+    mutant(
+        'groups-of-the-other-section', 'filters.js', ['bars share nothing', 'section line'],
+        'The competencies\' bar takes its groups from the plan cards.',
+        lines(
+            "        const groups = tagGroups(state, type, cardsOf(state.rawDataset, type));",
+        ),
+        lines(
+            "        const groups = tagGroups(state, 'plan', cardsOf(state.rawDataset, 'plan'));",
+        ),
+    ),
+
+    # The bucket the reader chose last.
+    mutant(
+        'remembered-bucket-not-opened', 'filters.js', ['remembered bucket'],
+        'The block opens on Active whatever the reader chose last.',
+        lines(
+            "                if (state.planCounts[options.openstatus] > 0) {",
+            "                    pickStatus(container, state, options, options.openstatus);",
+            "                }",
+        ),
+        '',
+    ),
+    mutant(
+        'remembered-bucket-opened-late', 'filters.js', ['remembered bucket'],
+        'The active cards are drawn before the remembered bucket takes over.',
+        lines(
+            "                    pickStatus(container, state, options, options.openstatus);",
+        ),
+        lines(
+            "                    setTimeout(() => pickStatus(container, state, options, options.openstatus), 10);",
+        ),
+    ),
+    mutant(
+        'remembered-bucket-opened-empty', 'filters.js', ['remembered bucket'],
+        'The block opens on a remembered bucket that holds no plan.',
+        lines(
+            "                if (state.planCounts[options.openstatus] > 0) {",
+        ),
+        lines(
+            "                if (options.openstatus) {",
+        ),
+    ),
+    mutant(
+        'remembered-bucket-saved-again', 'filters.js', ['remembered bucket'],
+        'Opening on the remembered bucket saves it as if it had been pressed.',
+        lines(
+            "                    pickStatus(container, state, options, options.openstatus);",
+        ),
+        lines(
+            "                    chooseStatus(container, state, options, options.openstatus);",
+        ),
+    ),
+    mutant(
+        'retry-forgets-the-bucket-pressed', 'filters.js', ['remembered bucket'],
+        'A retry opens on the bucket the page was served with, not on the one pressed since.',
+        lines("        options.openstatus = bucket;"),
+        '',
+    ),
+    mutant(
+        'bucket-pressed-not-saved', 'filters.js', ['status preference'],
+        'The bucket chosen is not remembered.',
+        lines("        setUserPreference('block_dimensions_planstatus', bucket).catch(() => null);"),
+        '',
+    ),
+    mutant(
+        'refused-preference-unhandled', 'filters.js', ['status preference'],
+        'A preference that cannot be kept raises an unhandled rejection.',
+        lines("        setUserPreference('block_dimensions_planstatus', bucket).catch(() => null);"),
+        lines("        setUserPreference('block_dimensions_planstatus', bucket);"),
+    ),
+    mutant(
+        'ignored-press-saved', 'filters.js', ['status preference'],
+        'A bucket pressed while another loads is saved although it is never opened.',
+        lines("        if (bucket === state.planStatus || state.statusLoading) {"),
+        lines("        if (bucket === state.planStatus) {"),
+    ),
+    mutant(
+        'bucket-on-screen-saved', 'filters.js', ['status preference'],
+        'A press on the bucket on screen saves it again.',
+        lines("        if (bucket === state.planStatus || state.statusLoading) {"),
+        lines("        if (state.statusLoading) {"),
+    ),
+
+    # "Clear all" and the suggestions.
+    mutant(
+        'clear-all-keeps-the-text', 'filters.js', ['clear all', 'section result'],
+        '"Clear all" leaves the text in force.',
+        lines(
+            "        state.searchTerm[type] = '';",
+        ),
+        '',
+    ),
+    mutant(
+        'clear-all-keeps-the-tags', 'filters.js', ['clear all'],
+        '"Clear all" leaves the tags in force.',
+        lines(
+            "        state.activeFilters[type + '_tag1'] = '';",
+        ),
+        '',
+    ),
+    mutant(
+        'clear-all-keeps-the-star', 'filters.js', ['clear all'],
+        '"Clear all" leaves the star pressed, and what it left out unfetched.',
+        lines(
+            "            showAllItems(container, state, options, type);",
+        ),
+        lines(
+            "            rerender(container, state, options);",
+        ),
+    ),
+    mutant(
+        'suggested-filter-under-the-text', 'filters.js', ['suggested filter'],
+        'A suggested filter applies with the text still in force.',
+        lines(
+            "        clearTimeout(searchTimers.get(container));",
+            "        runSearch(container, state, options);",
+        ),
+        lines(
+            "        clearTimeout(searchTimers.get(container));",
+        ),
+    ),
+    mutant(
+        'suggested-value-cut-at-its-colon', 'filters.js', ['suggested filter'],
+        'A tag value holding a colon is cut there.',
+        lines("        const at = key.indexOf(':');"),
+        lines("        const at = key.lastIndexOf(':');"),
+    ),
+    mutant(
+        'suggested-bucket-not-saved', 'filters.js', ['suggested filter'],
+        'A bucket chosen among the suggestions is not remembered.',
+        lines("            chooseStatus(container, state, options, value);"),
+        lines("            pickStatus(container, state, options, value);"),
+    ),
+    mutant(
+        'buckets-suggested-while-one-loads', 'filters.js', ['suggested filter'],
+        'The suggestions offer a bucket that a press would ignore.',
+        lines("        const cells = type === 'plan' && !state.statusLoading ? statusCells(state, labels) : [];"),
+        lines("        const cells = type === 'plan' ? statusCells(state, labels) : [];"),
+    ),
+    mutant(
+        'filter-in-force-suggested', 'filters.js', ['suggested filter'],
+        'The suggestions offer a tag already in force.',
+        lines("            group.values.filter((value) => state.activeFilters[group.field] !== value).forEach((value) => {"),
+        lines("            group.values.forEach((value) => {"),
+    ),
+    mutant(
+        'suggested-item-keeps-the-focus', 'filters.js', ['suggested item'],
+        'An item chosen among the suggestions scrolls to its card without focusing it.',
+        lines("                        link.focus();"),
+        '',
+    ),
+    mutant(
+        'suggested-items-under-the-text', 'filters.js', ['suggested item'],
+        'The items offered are cut by the text of the last search, not the one being typed.',
+        lines("        const items = cardsWith(state, type, {}, false).filter((card) => drawn.has(String(card.id)))"),
+        lines("        const items = cardsWith(state, type, {}, true).filter((card) => drawn.has(String(card.id)))"),
+    ),
+
+    # The bars, an error and the kit.
+    mutant(
+        'failed-first-load-leaves-the-skeletons', 'filters.js', ['bars and the error'],
+        'A failed first load leaves the skeletons of the bars on screen.',
+        lines(
+            "                hideBars(container);",
+            "                showError(container, options.labels.loaderror);",
+        ),
+        lines(
+            "                showError(container, options.labels.loaderror);",
+        ),
+    ),
+    mutant(
+        'retry-leaves-the-bars', 'filters.js', ['bars and the error'],
+        'The bars of the session a retry replaces stay on screen while it loads.',
+        lines(
+            "                hideBars(container);",
+            "                loadData(container, state, options);",
+        ),
+        lines(
+            "                loadData(container, state, options);",
+        ),
+    ),
+    mutant(
+        'hidden-bar-stays-mounted', 'filter_bar.js', ['bars and the error'],
+        'A bar taken off the page keeps its content.',
+        lines(
+            "                handle.unmount();",
+        ),
+        '',
+    ),
+    mutant(
+        'bar-stays-hidden', 'filter_bar.js', ['bars and the error'],
+        'A bar hidden once is never shown again.',
+        lines("            element.hidden = false;"),
+        '',
+    ),
+    mutant(
+        'late-kit-draws-nothing', 'filter_bar.js', ['kit late'],
+        'The data given before the kit arrived is never drawn.',
+        lines(
+            "            kit = module;",
+            "            paint();",
+        ),
+        lines(
+            "            kit = module;",
+        ),
+    ),
+    mutant(
+        'late-kit-draws-the-first-data', 'filter_bar.js', ['kit late'],
+        'A late kit draws the first data it was given, not what is on screen.',
+        lines("                data = fresh;"),
+        lines("                data = data || fresh;"),
+    ),
+    mutant(
+        'late-kit-after-a-failed-load', 'filter_bar.js', ['kit late'],
+        'A bar taken off the page before the kit arrived is drawn by it.',
+        lines("            if (!kit || !data) {"),
+        lines(
+            "            data = data || {id: '', label: '', count: {total: null}, facets: [], values: {}};",
+            "            if (!kit) {",
+        ),
+    ),
+    mutant(
+        'bar-mounted-at-each-drawing', 'filter_bar.js', ['kit late'],
+        'Every drawing mounts the bar anew, and the reader loses their place in it.',
+        lines(
+            "            if (handle) {",
+            "                handle.update(data);",
+        ),
+        lines(
+            "            if (false) {",
+            "                handle.update(data);",
+        ),
+    ),
+    mutant(
+        'missing-kit-leaves-the-skeletons', 'filter_bar.js', ['kit missing'],
+        'A kit that cannot be fetched leaves the skeletons on screen.',
+        lines("        }).catch(() => hide()).then(() => pending.resolve()).catch(() => null);"),
+        lines("        }).catch(() => null).then(() => pending.resolve()).catch(() => null);"),
     ),
 
     # The line of a section with no result, and its way out.
@@ -940,11 +1097,9 @@ MUTANTS = [
         'section-clear-does-nothing', 'filters.js', ['section result'],
         '"Clear filters" under a section with no result clears nothing.',
         lines(
-            "            sectionLine.clearAll();",
+            "                clearSection(container, state, options, sectionClear.dataset.emptyClear);",
         ),
-        lines(
-            "            sectionLine.repaint();",
-        ),
+        '',
     ),
     mutant(
         'section-line-outlives-a-retry', 'filters.js', ['section result'],
@@ -979,6 +1134,40 @@ MUTANTS = [
         ),
     ),
     mutant(
+        'released-star-drawn-pressed', 'filters.js', ['bar follows the state'],
+        'A press that starts a fetch shows on the bar only once the cards land.',
+        lines(
+            "        // The press shows at once; the cards follow with the response.",
+            "        drawBars(container, state, options);",
+        ),
+        lines(
+            "        // The press shows at once; the cards follow with the response.",
+        ),
+    ),
+    mutant(
+        'failed-load-leaves-no-count', 'filters.js', ['pending load holds no-result'],
+        'After a failed group load the bar never says how many cards it shows.',
+        lines(
+            "                settleFocusRequest(container, state);",
+            "                drawBars(container, state, options);",
+        ),
+        lines(
+            "                settleFocusRequest(container, state);",
+        ),
+    ),
+    mutant(
+        'clear-all-swallows-the-other-text', 'filters.js', ['pending text of the other section'],
+        'Clear all with the star on drops the text waiting in the other section.',
+        lines(
+            "        runSearch(container, state, options);",
+            "        if (starred) {",
+        ),
+        lines(
+            "        readSearch(state);",
+            "        if (starred) {",
+        ),
+    ),
+    mutant(
         'star-focus-forgets-the-one-before', 'filters.js', ['favourite focus'],
         'From the last card, the focus does not go to the one before.',
         lines(
@@ -997,72 +1186,6 @@ MUTANTS = [
         lines(
             "                        state.focusRequest = null;",
         ),
-    ),
-    mutant(
-        'fold-under-the-press', 'filter_line.js', ['press fold'],
-        'The search folds while the press is still down.',
-        lines('            press.after(() => closeSearch(false));'),
-        lines('            closeSearch(false);'),
-    ),
-    mutant(
-        'fold-on-the-release', 'filter_line.js', ['press fold'],
-        'The search folds on the release, before the click.',
-        lines('            timer = window.setTimeout(end, CLICK_WAIT);'),
-        lines('            timer = window.setTimeout(end, 0);'),
-    ),
-    mutant(
-        'fold-never-without-a-click', 'filter_line.js', ['press fold'],
-        'A press that ends in no click leaves the search open.',
-        lines('            timer = window.setTimeout(end, CLICK_WAIT);'),
-        lines('            timer = 0;'),
-    ),
-    mutant(
-        'fold-outlives-the-opening', 'filter_line.js', ['press fold'],
-        'A fold that waited closes the search opened again.',
-        lines('            press.forget();'),
-        lines('            void press;'),
-    ),
-    mutant(
-        'fold-not-on-tab', 'filter_line.js', ['press fold'],
-        'Tab leaves the fold waiting.',
-        lines('                end();'),
-        lines('                void end;'),
-    ),
-    mutant(
-        'chip-drawn-anew-under-its-press', 'filter_line.js', ['press chip'],
-        'Every paint draws new chips, so the fold a press waited for loses it.',
-        lines('                const before = state.chips.find((entry) => entry.key === key && entry.label === label);'),
-        lines('                const before = null;'),
-    ),
-    mutant(
-        'chips-found-by-their-words', 'filter_line.js', ['press chip'],
-        'Two filters with one value share a button.',
-        lines('                const before = state.chips.find((entry) => entry.key === key && entry.label === label);'),
-        lines('                const before = state.chips.find((entry) => entry.label === label);'),
-    ),
-    mutant(
-        'chip-row-redrawn-without-its-focus', 'filter_line.js', ['chip focus'],
-        'Each paint puts the chips back without their focus.',
-        lines('                quietly(nodes.includes(held) ? held : null);'),
-        lines('                quietly(null);'),
-    ),
-    mutant(
-        'next-chip-not-focused', 'filter_line.js', ['chip focus'],
-        'A chip pressed hands the focus to no other.',
-        lines('            quietly(next ? next.chip : last);'),
-        lines('            quietly(next ? null : last);'),
-    ),
-    mutant(
-        'last-chip-to-the-search', 'filter_line.js', ['chip focus'],
-        'The last filter chip hands the focus to the search.',
-        lines('            const last = entry.release && shown(parts.toggle) ? parts.toggle : focusTarget();'),
-        lines('            const last = focusTarget();'),
-    ),
-    mutant(
-        'combobox-driven-by-core', 'filter_line.js', ['search enter'],
-        'The combobox handler of core takes the keys of the search.',
-        lines("            field.setAttribute('role', 'combobox searchbox');"),
-        lines("            field.setAttribute('role', 'combobox');"),
     ),
     mutant(
         'ghost-count-from-the-loaded-plans', 'filters.js', ['ghost count'],
@@ -1086,11 +1209,11 @@ MUTANTS = [
         'ghost-card-drops-the-focus', 'filters.js', ['ghost focus'],
         'The ghost card goes and takes the focus with it.',
         lines(
-            "            syncLines(container, state);",
+            "            drawBars(container, state, options);",
             "            settleFocusRequest(container, state);",
         ),
         lines(
-            "            syncLines(container, state);",
+            "            drawBars(container, state, options);",
         ),
     ),
     mutant(

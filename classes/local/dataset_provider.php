@@ -1113,16 +1113,12 @@ class dataset_provider {
                 'plan' => [
                     'tag1enabled' => (bool) get_config('block_dimensions', 'enable_plan_tag1_filter'),
                     'tag2enabled' => (bool) get_config('block_dimensions', 'enable_plan_tag2_filter'),
-                    'tag1displaymode' => get_config('block_dimensions', 'plan_tag1_displaymode') ?: 'tabs',
-                    'tag2displaymode' => get_config('block_dimensions', 'plan_tag2_displaymode') ?: 'tabs',
                     'tag1label' => self::get_customfield_name(constants::CFIELD_TAG1, 'lp'),
                     'tag2label' => self::get_customfield_name(constants::CFIELD_TAG2, 'lp'),
                 ],
                 'competency' => [
                     'tag1enabled' => (bool) get_config('block_dimensions', 'enable_competency_tag1_filter'),
                     'tag2enabled' => (bool) get_config('block_dimensions', 'enable_competency_tag2_filter'),
-                    'tag1displaymode' => get_config('block_dimensions', 'competency_tag1_displaymode') ?: 'tabs',
-                    'tag2displaymode' => get_config('block_dimensions', 'competency_tag2_displaymode') ?: 'tabs',
                     'tag1label' => self::get_customfield_name(constants::CFIELD_TAG1, 'competency'),
                     'tag2label' => self::get_customfield_name(constants::CFIELD_TAG2, 'competency'),
                 ],

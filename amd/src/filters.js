@@ -21,10 +21,9 @@
  * on demand (for example by a search, the favourites star released or the ghost card).
  * Plan cards are also scoped to a status bucket; see pickStatus().
  *
- * Each section, plans and competencies, has a filter line of its own
- * (templates/filter_line.mustache, folded and searched by block_dimensions/filter_line): the
- * status pills (plans only), its own search, its own favourites star and a Filters panel holding
- * its tag filters. This module fills the parts that depend on the dataset and filters the cards.
+ * Each section, plans and competencies, has a filter bar of its own (block_dimensions/filter_bar, over
+ * the family's kit): the plan status (plans only), its own search, its own favourites star and a Filters
+ * panel holding its tag filters. This module gives each bar its data and filters the cards.
  *
  * @module     block_dimensions/filters
  * @copyright  2026 Anderson Blaine
@@ -32,9 +31,8 @@
  */
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param, jsdoc/check-param-names, max-len */
 
-define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'block_dimensions/state',
-        'block_dimensions/filter_line'],
-    function(Ajax, Templates, FilterTabsNav, State, FilterLine) {
+define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions/state', 'block_dimensions/filter_bar'],
+    function(Ajax, Templates, UserRepository, State, FilterBar) {
     const BATCH_SIZE = 24;
 
     const normalizeText = State.normalizeText;
@@ -42,53 +40,19 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     const resetSession = State.resetSession;
     const applySharedMetadata = State.applySharedMetadata;
     const applyFilters = State.applyFilters;
-    const activeTagCount = State.activeTagCount;
+    const cardsWith = State.cardsWith;
     const countWith = State.countWith;
     const updateFavouriteCounts = State.updateFavouriteCounts;
+    const setUserPreference = UserRepository.setUserPreference;
 
     /** The card types, which are also the block's two sections, in the order they are drawn. */
     const TYPES = ['plan', 'competency'];
 
     /**
-     * Each block's two filter lines (block_dimensions/filter_line instances), keyed by its container.
-     * Kept outside the state, which a retry rebuilds; the lines are the page's and outlive a session.
+     * Each block's two filter bars (block_dimensions/filter_bar), keyed by its container. Kept outside the
+     * state, which a retry rebuilds; the bars are the page's and outlive a session.
      */
-    const LINES = new WeakMap();
-
-    /**
-     * The toolbar of one section's filter line.
-     *
-     * @param {HTMLElement} container Block container.
-     * @param {string} type 'plan' or 'competency'.
-     * @return {HTMLElement|null}
-     */
-    function lineToolbar(container, type) {
-        return container.querySelector('[data-region="dims-line-toolbar"][data-line-type="' + type + '"]');
-    }
-
-    /**
-     * One part of a section's filter line.
-     *
-     * @param {HTMLElement} container Block container.
-     * @param {string} type 'plan' or 'competency'.
-     * @param {string} selector The part, inside the toolbar.
-     * @return {HTMLElement|null}
-     */
-    function linePart(container, type, selector) {
-        const toolbar = lineToolbar(container, type);
-        return toolbar ? toolbar.querySelector(selector) : null;
-    }
-
-    /**
-     * The search field of one section, or null where the search is off.
-     *
-     * @param {HTMLElement} container Block container.
-     * @param {string} type 'plan' or 'competency'.
-     * @return {HTMLInputElement|null}
-     */
-    function searchField(container, type) {
-        return container.querySelector('.dims-line-input[data-search-type="' + type + '"]');
-    }
+    const BARS = new WeakMap();
 
     const escapeHtml = (value) => String(value)
         .replace(/&/g, '&amp;')
@@ -125,7 +89,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * would read as "you have none", while on most sites it means "you cannot see them" - the
      * review statuses are core's draft statuses and need moodle/competency:planviewowndraft, which
      * no archetype holds. An active plan whose template shows competency cards adds no plan card,
-     * so the Active pill is drawn whenever the learner has an active plan (hasactiveplans).
+     * so Active is drawn whenever the learner has an active plan (hasactiveplans).
      *
      * @param {Object} state Application state.
      * @param {string} key 'active', 'review' or 'complete'.
@@ -138,63 +102,32 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     }
 
     /**
-     * Push the plan status pills, the scope of the plans' line: Active, In review, Completed.
-     *
-     * Every bucket is written, so the line measures its widest scope whatever the counts (the
-     * contract's folding rule); a bucket that is not a choice is written hidden. A single bucket is
-     * not a choice, so the scope is drawn only where two qualify.
+     * The scope of the plans' bar: the status buckets that are a choice, Active, In review and Completed.
      *
      * The count is the number of plan cards the bucket shows. An active plan whose template shows
-     * competency cards adds none, so the Active pill is drawn without a number when its count is 0:
-     * "Active 0" above a list of competency cards would be wrong.
+     * competency cards adds none, so Active goes without a number when its count is 0: "Active 0"
+     * above a list of competency cards would be wrong, and the bar leaves out a cell that counts zero.
      *
-     * @param {Array} html Markup accumulator, appended in place.
      * @param {Object} state Application state.
      * @param {Object} labels Localized labels.
-     * @return {boolean} Whether the scope is a choice, and so drawn.
+     * @return {Array} The cells: value, label and, over zero, count.
      */
-    function renderStatusPills(html, state, labels) {
-        const buckets = [
-            {key: 'active', label: labels.statusactive},
-            {key: 'review', label: labels.statusreview},
-            {key: 'complete', label: labels.statuscomplete}
-        ];
-        const offered = buckets.filter((bucket) => bucketOffered(state, bucket.key));
-
-        html.push('<div class="dims-filter-tabs-wrapper" data-filter-group="planstatus">');
-        html.push('<div class="dims-filter-tabs" role="radiogroup" aria-label="'
-            + escapeHtml(labels.statusfilter || labels.filterbyplan || '') + '">');
-        buckets.forEach((bucket) => {
-            const isSelected = state.planStatus === bucket.key;
-            const isBusy = state.statusLoading === bucket.key;
-            const count = state.planCounts[bucket.key] || 0;
-            let suffix = '';
-            if (isBusy) {
-                suffix = ' <i class="fa fa-spinner fa-spin dims-status-spinner" aria-hidden="true"></i>';
-            } else if (count > 0) {
-                suffix = ' <span class="dims-filter-count">' + count + '</span>';
-            }
-            html.push('<button type="button" class="dims-filter-tab dims-status-filter-btn'
-                + (isSelected ? ' active' : '') + '" role="radio" aria-checked="'
-                + (isSelected ? 'true' : 'false') + '" tabindex="' + (isSelected ? '0' : '-1')
-                + '" aria-busy="' + (isBusy ? 'true' : 'false')
-                + '" data-status-filter="' + bucket.key + '"'
-                + (offered.indexOf(bucket) < 0 ? ' hidden' : '') + '>'
-                + escapeHtml(bucket.label || bucket.key)
-                + suffix
-                + '</button>');
+    function statusCells(state, labels) {
+        return [
+            {value: 'active', label: labels.statusactive},
+            {value: 'review', label: labels.statusreview},
+            {value: 'complete', label: labels.statuscomplete}
+        ].filter((cell) => bucketOffered(state, cell.value)).map((cell) => {
+            const count = state.planCounts[cell.value] || 0;
+            return count > 0 ? Object.assign({count: count}, cell) : cell;
         });
-        html.push('</div></div>');
-
-        return offered.length >= 2;
     }
 
     /**
-     * The accessible name of one tag group of a section, and the group's words on its chips.
+     * The name of one tag group of a section: in the Filters panel and on its chips.
      *
-     * The admin-configured custom-field name ("Year") when there is one, so each radiogroup or
-     * select has a unique, meaningful name (WCAG 2.4.6, 4.1.2); the section's own filter label
-     * otherwise.
+     * The admin-configured custom-field name ("Year") when there is one, so each group has a unique,
+     * meaningful name (WCAG 2.4.6, 4.1.2); the section's own filter label otherwise.
      *
      * @param {Object} state Application state.
      * @param {string} type 'plan' or 'competency'.
@@ -204,10 +137,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      */
     function tagLabel(state, type, tag, labels) {
         const settings = state.filterSettings[type] || {};
-        const groupLabel = type === 'plan'
-            ? (labels.filterbyplan || labels.filterall)
-            : (labels.filterbycompetency || labels.filterall);
-        return settings[tag + 'label'] || groupLabel;
+        return settings[tag + 'label'] || (type === 'plan' ? labels.filterbyplan : labels.filterbycompetency);
     }
 
     /**
@@ -216,223 +146,162 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * @param {Object} state Application state.
      * @param {string} type 'plan' or 'competency'.
      * @param {Array} cards The section's cards.
-     * @return {Array} Entries of {tag, field, mode, values}.
+     * @return {Array} Entries of {tag, field, values}.
      */
     function tagGroups(state, type, cards) {
         const settings = state.filterSettings[type] || {};
         return ['tag1', 'tag2'].filter((tag) => settings[tag + 'enabled']).map((tag) => ({
             tag: tag,
             field: type + '_' + tag,
-            mode: settings[tag + 'displaymode'] === 'dropdown' ? 'dropdown' : 'tabs',
             values: getUniqueTagValues(cards, tag)
         })).filter((group) => group.values.length > 0);
     }
 
     /**
-     * Build the dataset's part of one section's filter line: the status pills of its scope (plans
-     * only) and the tag groups of its Filters panel.
+     * Whether a section's star is drawn: while favourites are on and the section holds one, and for the
+     * plans only in the active bucket, whose cards alone carry a star.
      *
-     * The line itself is the server's (templates/filter_line.mustache); this is the only definition
-     * of the pills and the groups. Every pill set is a radiogroup of radio buttons carrying
-     * aria-checked, not a tablist, which would need a tabpanel for each tab. A tag group in
-     * dropdown mode is a native select. Each option carries a count, filled by
-     * syncFilterActiveState(), and an option that would leave nothing is hidden unless chosen.
-     *
-     * @param {HTMLElement} container Block container.
-     * @param {string} type 'plan' or 'competency'.
-     * @param {Array} cards The type's cards, whose tag values become the tag filter options.
      * @param {Object} state Application state.
-     * @param {Object} labels Localized labels.
+     * @param {string} type 'plan' or 'competency'.
+     * @return {boolean}
      */
-    function renderFilterControls(container, type, cards, state, labels) {
-        const scope = linePart(container, type, '[data-region="dims-line-scope"]');
-        if (scope) {
-            const pills = [];
-            const offered = renderStatusPills(pills, state, labels);
-            FilterTabsNav.destroyAll(scope);
-            scope.innerHTML = pills.join('');
-            scope.hidden = !offered;
-            FilterTabsNav.initAll(scope, {labels: labels});
-        }
-
-        const host = container.querySelector('.dims-filters-host[data-filters-type="' + type + '"]');
-        if (!host) {
-            return;
-        }
-        const html = [];
-        tagGroups(state, type, cards).forEach((group) => {
-            const selectedValue = state.activeFilters[group.field] || '';
-            const fieldLabel = tagLabel(state, type, group.tag, labels);
-            const labelid = host.closest('[data-region="dims-line-panel"]').id + '-' + group.tag;
-            html.push('<div class="dims-line-group" data-filter-group="' + group.field + '">');
-            html.push('<span class="dims-line-grouplabel" id="' + labelid + '">' + escapeHtml(fieldLabel) + '</span>');
-            if (group.mode === 'tabs') {
-                html.push('<div class="dims-filter-tabs-wrapper">');
-                html.push('<div class="dims-filter-tabs" role="radiogroup" aria-labelledby="' + labelid + '">');
-                html.push('<button type="button" class="dims-filter-tab dims-tag-filter-btn' + (selectedValue === '' ? ' active' : '')
-                    + '" role="radio" aria-checked="' + (selectedValue === '' ? 'true' : 'false')
-                    + '" tabindex="' + (selectedValue === '' ? '0' : '-1')
-                    + '" data-filter-field="' + group.field + '" data-filter-value="">' + escapeHtml(labels.filterall)
-                    + ' <span class="dims-filter-count" data-filter-count></span></button>');
-                group.values.forEach((value) => {
-                    const isSelected = selectedValue === value;
-                    html.push('<button type="button" class="dims-filter-tab dims-tag-filter-btn' + (isSelected ? ' active' : '')
-                        + '" role="radio" aria-checked="' + (isSelected ? 'true' : 'false')
-                        + '" tabindex="' + (isSelected ? '0' : '-1')
-                        + '" data-filter-field="' + group.field + '" data-filter-value="' + escapeHtml(value) + '">'
-                        + escapeHtml(value) + ' <span class="dims-filter-count" data-filter-count></span></button>');
-                });
-                html.push('</div></div>');
-            } else {
-                html.push('<select class="dims-filter-select" data-filter-field="' + group.field
-                    + '" aria-labelledby="' + labelid + '">');
-                html.push('<option value=""' + (selectedValue === '' ? ' selected' : '') + ' data-label="'
-                    + escapeHtml(labels.filterall) + '">' + escapeHtml(labels.filterall) + '</option>');
-                group.values.forEach((value) => {
-                    const isSelected = selectedValue === value;
-                    html.push('<option value="' + escapeHtml(value) + '"' + (isSelected ? ' selected' : '') + ' data-label="'
-                        + escapeHtml(value) + '">' + escapeHtml(value) + '</option>');
-                });
-                html.push('</select>');
-            }
-            html.push('</div>');
-        });
-
-        FilterTabsNav.destroyAll(host);
-        host.innerHTML = html.join('');
-        // Initialize horizontal-scrolling tab navigation. Pass labels so
-        // paddle aria-labels can be localized (WCAG 3.1.2).
-        FilterTabsNav.initAll(host, {labels: labels});
-        const slot = linePart(container, type, '[data-region="dims-line-filters"]');
-        if (slot) {
-            slot.hidden = html.length === 0;
-        }
+    function starOffered(state, type) {
+        const count = type === 'plan' ? state.favouriteCountPlan : state.favouriteCountCompetency;
+        return state.favouritesEnabled && count > 0 && (type !== 'plan' || state.planStatus === 'active');
     }
 
     /**
-     * Bring one section's star in line with the state: drawn while favourites are on and the section
-     * holds a favourite, and for the plans only in the active bucket, whose cards alone carry a star;
-     * pressed while the section shows its favourites alone.
+     * What a section's open search may offer: the filters not in force, then the cards on screen.
+     *
+     * Every count is taken without the section's typed text, since choosing a filter empties the field
+     * first; a bucket has the server's count of its plan cards. The cards leave the text out too: the bar
+     * matches them as it is typed. A card not drawn yet is not offered, for it could not take the focus.
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
      * @param {string} type 'plan' or 'competency'.
+     * @param {Array} groups The section's tag groups.
+     * @param {Object} options Init options.
+     * @return {Object} filters and items, each a list of {key, label}, a filter with its group and count.
      */
-    function syncStar(container, state, type) {
-        const star = linePart(container, type, '[data-region="dims-line-star"]');
-        if (!star) {
-            return;
-        }
-        const favCount = type === 'plan' ? state.favouriteCountPlan : state.favouriteCountCompetency;
-        star.hidden = !state.favouritesEnabled || favCount <= 0 || (type === 'plan' && state.planStatus !== 'active');
-        const pressed = !!state.favouriteFilterActive[type];
-        star.setAttribute('aria-pressed', pressed ? 'true' : 'false');
-        const icon = star.querySelector('i');
-        if (icon) {
-            icon.className = 'fa ' + (pressed ? 'fa-star' : 'fa-star-o');
-        }
-        const count = star.querySelector('[data-fav-count]');
-        if (count) {
-            count.textContent = String(favCount);
-        }
-    }
-
-    function syncFilterActiveState(container, state) {
-        // Tag-value radios. Each radiogroup keeps a single tab stop: the
-        // currently checked radio gets tabindex="0", the others tabindex="-1"
-        // (roving tabindex pattern, WCAG 2.1.1 + 2.4.3). Each carries the count
-        // of the section's cards it would show, the section's search applied,
-        // and one that would show none is hidden unless it is the chosen one.
-        container.querySelectorAll('.dims-filter-tab.dims-tag-filter-btn').forEach(function(tab) {
-            var field = tab.dataset.filterField;
-            var value = tab.dataset.filterValue || '';
-            var isActive = (state.activeFilters[field] || '') === value;
-            var type = field.split('_')[0];
-            var changes = {};
-            changes[field] = value;
-            var count = countWith(state, type, changes, true);
-            tab.classList.toggle('active', isActive);
-            tab.setAttribute('aria-checked', isActive ? 'true' : 'false');
-            tab.setAttribute('tabindex', isActive ? '0' : '-1');
-            tab.hidden = value !== '' && count === 0 && !isActive;
-            var badge = tab.querySelector('[data-filter-count]');
-            if (badge) {
-                badge.textContent = String(count);
-            }
+    function suggestions(container, state, type, groups, options) {
+        const labels = options.labels;
+        const filters = [];
+        const cells = type === 'plan' && !state.statusLoading ? statusCells(state, labels) : [];
+        cells.filter((cell) => cell.value !== state.planStatus).forEach((cell) => {
+            filters.push({key: 'status:' + cell.value, label: cell.label, group: labels.statusfilter, count: cell.count});
         });
-
-        container.querySelectorAll('.dims-filter-select').forEach(function(select) {
-            var field = select.dataset.filterField;
-            var type = field.split('_')[0];
-            select.value = state.activeFilters[field] || '';
-            Array.prototype.forEach.call(select.options, function(option) {
-                var changes = {};
-                changes[field] = option.value;
-                var count = countWith(state, type, changes, true);
-                option.textContent = (option.dataset.label || option.value) + ' (' + count + ')';
-                option.hidden = option.value !== '' && count === 0 && !option.selected;
+        if (starOffered(state, type) && !state.favouriteFilterActive[type]) {
+            filters.push({key: 'star:', label: options.assets.strings.favourites, count: countWith(state, type, {favourite: true}, false)});
+        }
+        groups.forEach((group) => {
+            group.values.filter((value) => state.activeFilters[group.field] !== value).forEach((value) => {
+                filters.push({
+                    key: group.field + ':' + value,
+                    label: value,
+                    group: tagLabel(state, type, group.tag, labels),
+                    count: countWith(state, type, {[group.field]: value}, false)
+                });
             });
         });
-
-        TYPES.forEach(function(type) {
-            syncStar(container, state, type);
-            var badge = linePart(container, type, '[data-region="dims-line-badge"]');
-            if (badge) {
-                var count = activeTagCount(state, type);
-                badge.textContent = String(count);
-                badge.hidden = count === 0;
-            }
-        });
-
-        // Update the animated indicator position in all tab nav instances.
-        FilterTabsNav.updateAll(container);
+        const drawn = new Set(Array.from(container.querySelectorAll('[data-cards-type="' + type + '"] > li[data-card-id]'),
+            (item) => item.dataset.cardId));
+        const items = cardsWith(state, type, {}, false).filter((card) => drawn.has(String(card.id)))
+            .map((card) => ({key: String(card.id), label: card.name || ''}));
+        return {filters: filters, items: items};
     }
 
     /**
-     * Show or hide the "Clear filters" button of each section's panel: shown while a tag filter of
-     * that section is in force.
-     */
-    function updateClearFilterButtons(container, state) {
-        container.querySelectorAll('.dims-clear-filters-btn').forEach(function(btn) {
-            var clearType = btn.dataset.clearType;
-            btn.style.display = activeTagCount(state, clearType) > 0 ? '' : 'none';
-        });
-    }
-
-    /**
-     * Show each section's filter line once it has something to filter, and bring it in line with
-     * the list just applied (block_dimensions/filter_line repaint()).
+     * Everything one section's bar draws, from the state as it is now.
      *
-     * The plans' line shows while its scope is a choice, a bucket is loading or the bucket on
-     * screen holds plan cards; the competencies' line while there are competency cards. Nothing
-     * shows before the session's first dataset.
+     * The count is what the grid shows; it is left out while a load on its way may still turn a zero into
+     * something else. Each tag option counts the cards it would show, the section's search applied.
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
+     * @param {string} type 'plan' or 'competency'.
+     * @param {Object} options Init options.
+     * @return {Object} The data of the kit's bar.
      */
-    function syncLines(container, state) {
-        const lines = LINES.get(container) || {};
+    function barData(container, state, type, options) {
+        const labels = options.labels;
+        const words = options.bars[type];
+        const groups = tagGroups(state, type, cardsOf(state.rawDataset, type));
+        const cells = type === 'plan' ? statusCells(state, labels) : [];
+        const shown = cardsOf(state.filteredDataset, type).length;
+        const unsettled = (type === 'plan' && !!state.statusLoading) || (shown === 0 && groupLoadCanAddCards(state, type));
+        const values = {};
+        groups.filter((group) => state.activeFilters[group.field]).forEach((group) => {
+            values[group.field] = [state.activeFilters[group.field]];
+        });
+        const offered = suggestions(container, state, type, groups, options);
+        return {
+            id: words.id,
+            label: words.label,
+            assets: options.assets,
+            words: {things: words.things, thingsOne: words.thingsone},
+            count: {total: unsettled ? null : shown},
+            // One bucket is not a choice.
+            scope: cells.length < 2 ? null : {label: labels.statusfilter, value: state.planStatus, cells: cells},
+            favourites: !starOffered(state, type) ? null : {
+                pressed: state.favouriteFilterActive[type],
+                count: type === 'plan' ? state.favouriteCountPlan : state.favouriteCountCompetency
+            },
+            facets: groups.map((group) => ({
+                key: group.field,
+                label: tagLabel(state, type, group.tag, labels),
+                kind: 'single',
+                options: group.values.map((value) => ({
+                    value: value,
+                    label: value,
+                    count: countWith(state, type, {[group.field]: value}, true)
+                }))
+            })),
+            values: values,
+            search: !options.searchenabled ? null : {
+                value: state.searchTerm[type],
+                min: 1,
+                placeholder: words.search,
+                'short': words.searchshort,
+                suggestions: {filters: offered.filters, items: offered.items, itemsLabel: words.items}
+            }
+        };
+    }
+
+    /**
+     * Draw each section's bar while it has something to filter, and take it off the page when it has not.
+     *
+     * The plans' bar shows while its scope is a choice, a bucket is loading or the bucket on screen holds
+     * plan cards; the competencies' bar while there are competency cards. Before the session's first
+     * dataset nothing is known, and each place keeps what the page or the last session left in it.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {Object} state Application state.
+     * @param {Object} options Init options.
+     */
+    function drawBars(container, state, options) {
+        if (!state.datasetReady) {
+            return;
+        }
+        const bars = BARS.get(container);
         TYPES.forEach((type) => {
-            const toolbar = lineToolbar(container, type);
-            if (!toolbar) {
-                return;
-            }
-            let has;
-            if (type === 'plan') {
-                const scope = toolbar.querySelector('[data-region="dims-line-scope"]');
-                has = (!!scope && !scope.hidden) || !!state.statusLoading || state.rawDataset.plancards.length > 0;
+            const has = cardsOf(state.rawDataset, type).length > 0
+                || (type === 'plan' && (!!state.statusLoading || statusCells(state, options.labels).length > 1));
+            if (has) {
+                bars[type].draw(barData(container, state, type, options));
             } else {
-                has = state.rawDataset.competencycards.length > 0;
-            }
-            toolbar.hidden = !state.datasetReady || !has;
-            if (toolbar.hidden && lines[type]) {
-                lines[type].closePanel(false);
-                lines[type].closeSearch(false);
-            }
-            if (lines[type]) {
-                lines[type].repaint();
+                bars[type].hide();
             }
         });
+    }
+
+    /**
+     * Take both bars off the page.
+     *
+     * @param {HTMLElement} container Block container.
+     */
+    function hideBars(container) {
+        TYPES.forEach((type) => BARS.get(container)[type].hide());
     }
 
     function renderCardItem(type, card) {
@@ -616,8 +485,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      *
      * Not before the session's first dataset, nor while its status bucket is loading, a ghost card
      * offers more of its items, or a load on its way can still add cards (see
-     * groupLoadCanAddCards()). The visible lines and the results announcement all ask here, so they
-     * cannot disagree.
+     * groupLoadCanAddCards()).
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
@@ -792,51 +660,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     }
 
     /**
-     * The pending results announcement of each block, keyed by its container, so that two blocks
-     * on one page do not cancel each other's.
-     */
-    const resultsAnnounceTimers = new WeakMap();
-
-    /**
-     * Announce the filtered results count to assistive technology via the
-     * aria-live region in summary.mustache (WCAG 4.1.3). Debounced so rapid
-     * input (typing in search) doesn't spam the screen reader.
-     */
-    function announceResults(container, state, labels) {
-        const region = container.querySelector('[data-results-status]');
-        if (!region) {
-            return;
-        }
-        clearTimeout(resultsAnnounceTimers.get(container));
-        resultsAnnounceTimers.set(container, setTimeout(function() {
-            // The grid of a bucket still loading counts no plan: the render that follows the response
-            // announces the real count. Before the first dataset both counts are zero; see canClaimNoResult().
-            if (state.statusLoading) {
-                return;
-            }
-            const planCount = state.filteredDataset.plancards.length;
-            const compCount = state.filteredDataset.competencycards.length;
-            let message;
-            if (planCount === 0 && compCount === 0) {
-                // The announcement speaks for the whole block, so both sections must have a result.
-                if (!TYPES.every((type) => canClaimNoResult(container, state, type))) {
-                    return;
-                }
-                message = labels.resultsnonefound || '';
-            } else {
-                message = (labels.resultsfound || '')
-                    .replace('{$a->plans}', String(planCount))
-                    .replace('{$a->competencies}', String(compCount));
-            }
-            // Clear then set on next frame so identical messages still fire.
-            region.textContent = '';
-            requestAnimationFrame(function() {
-                region.textContent = message;
-            });
-        }, 600));
-    }
-
-    /**
      * Announce a transient favourite-toggle error via the assertive aria-live
      * region (WCAG 3.3.1, 4.1.3). Auto-clears after 5s so the message doesn't
      * linger in the AT cursor.
@@ -858,64 +681,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     }
 
     /**
-     * Escape a data attribute value for a double-quoted attribute selector.
-     *
-     * Tag filter values are the options of an admin-defined custom field, so they can hold a quote
-     * or a backslash, which would make querySelector() throw.
-     *
-     * @param {string} value Attribute value as read from the dataset.
-     * @return {string}
-     */
-    const selectorValue = (value) => CSS.escape(String(value));
-
-    /**
-     * Capture an identifier for the currently focused element inside the block
-     * so focus can be restored after a DOM rebuild (WCAG 2.4.3).
-     * @return {Object|null}
-     */
-    function captureFocusKey(container) {
-        const active = document.activeElement;
-        if (!active || !container.contains(active)) {
-            return null;
-        }
-        if (active.matches('.dims-status-filter-btn[data-status-filter]')) {
-            /* Focus goes to the pill the rebuilt group checks, the group's one tab stop, rather
-               than to the pill that had it: that one stays unchecked when it was clicked while
-               another bucket was loading, or when its bucket failed to load. */
-            return {selector: '.dims-status-filter-btn[aria-checked="true"]'};
-        }
-        if (active.matches('.dims-filter-tab[data-filter-field]')) {
-            const field = selectorValue(active.dataset.filterField);
-            const value = selectorValue(active.dataset.filterValue || '');
-            return {selector: '.dims-filter-tab[data-filter-field="' + field + '"][data-filter-value="' + value + '"]'};
-        }
-        if (active.matches('.dims-clear-filters-btn[data-clear-type]')) {
-            return {selector: '.dims-clear-filters-btn[data-clear-type="' + selectorValue(active.dataset.clearType) + '"]'};
-        }
-        if (active.matches('.dims-filter-select[data-filter-field]')) {
-            return {selector: '.dims-filter-select[data-filter-field="' + selectorValue(active.dataset.filterField) + '"]'};
-        }
-        return null;
-    }
-
-    function restoreFocus(container, focusKey, fallbackSelector) {
-        if (!focusKey) {
-            return;
-        }
-        const target = container.querySelector(focusKey.selector);
-        if (target) {
-            target.focus({preventScroll: true});
-            return;
-        }
-        if (fallbackSelector) {
-            const fallback = container.querySelector(fallbackSelector);
-            if (fallback) {
-                fallback.focus({preventScroll: true});
-            }
-        }
-    }
-
-    /**
      * The cards of a section on screen, without the ghost card and the skeleton.
      *
      * @param {HTMLElement} container Block container.
@@ -925,20 +690,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     function visibleItems(container, type) {
         return Array.from(container.querySelectorAll('[data-cards-type="' + type + '"] > li[data-card-id]'))
             .filter((item) => item.style.display !== 'none');
-    }
-
-    /**
-     * Empty a section that shows no result: its line's own "Clear all", which also takes the focus to
-     * the search, since the button pressed goes with the message it sits in.
-     *
-     * @param {HTMLElement} container Block container.
-     * @param {string} type 'plan' or 'competency'.
-     */
-    function clearSection(container, type) {
-        const sectionLine = (LINES.get(container) || {})[type];
-        if (sectionLine) {
-            sectionLine.clearAll();
-        }
     }
 
     /**
@@ -955,7 +706,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * Take the focus off a star whose card has just left the favourites view (WCAG 2.4.3).
      *
      * To the star of the next card on screen, else of the one before, so a reader can go on removing
-     * favourites; with none left, to the section's own star, else to the block.
+     * favourites; with none left, to the block.
      *
      * @param {HTMLElement} container Block container.
      * @param {HTMLElement} btn The star that was pressed, its card now hidden.
@@ -967,11 +718,8 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         const items = visibleItems(container, type).filter((item) => item.querySelector('.dims-fav-btn'));
         const next = items.find((item) => siblings.indexOf(item) > siblings.indexOf(gone));
         const item = next || items[items.length - 1];
-        const lineStar = container.querySelector('[data-fav-star="' + type + '"]');
         if (item) {
             item.querySelector('.dims-fav-btn').focus({preventScroll: true});
-        } else if (lineStar && !lineStar.hidden) {
-            lineStar.focus({preventScroll: true});
         } else {
             focusBlock(container);
         }
@@ -1070,10 +818,8 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 }
             }
 
-            // The line's star is updated in place, never rebuilt, so the focus stays on the card's
-            // star the user just activated (WCAG 2.4.3).
             updateFavouriteCounts(state);
-            syncStar(container, state, itemtype);
+            drawBars(container, state, options);
 
             // If favourite filter is active and count dropped to 0, deactivate and load all.
             const typeFavCount = itemtype === 'plan' ? state.favouriteCountPlan : state.favouriteCountCompetency;
@@ -1112,24 +858,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     function rerender(container, state, options) {
         applyFilters(state);
 
-        // If the filter bar is about to be rebuilt, capture the focused
-        // element so we can restore focus after innerHTML replacement
-        // (WCAG 2.4.3 — Focus Order).
-        const focusKey = !state.filtersRendered ? captureFocusKey(container) : null;
-
-        if (!state.filtersRendered) {
-            renderFilterControls(container, 'plan', state.rawDataset.plancards, state, options.labels);
-            renderFilterControls(container, 'competency', state.rawDataset.competencycards, state, options.labels);
-            state.filtersRendered = true;
-        }
-
-        syncFilterActiveState(container, state);
-        updateClearFilterButtons(container, state);
-
-        if (focusKey) {
-            restoreFocus(container, focusKey, '.dims-line-input');
-        }
-        syncLines(container, state);
+        drawBars(container, state, options);
 
         const token = String(++state.renderToken);
         container.dataset.renderToken = token;
@@ -1157,10 +886,8 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 header.style.display = hasCards ? '' : 'none';
             });
 
-            // Announce filtered results count via aria-live (WCAG 4.1.3).
-            announceResults(container, state, options.labels);
             // The cards are drawn now, so the suggestions can offer them.
-            syncLines(container, state);
+            drawBars(container, state, options);
             settleFocusRequest(container, state);
             return null;
         }).catch(() => {
@@ -1172,7 +899,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * Draw placeholder cards while a status bucket is on its way.
      *
      * The grid keeps its shape and the learner sees where the cards will land, instead of an
-     * empty block that looks broken. It draws as many cards as the bucket's pill counts, up to three.
+     * empty block that looks broken. It draws as many cards as the bucket's cell counts, up to three.
      * Call it once state.statusLoading names the bucket: the loading line is worded from it.
      *
      * @param {HTMLElement} container Block container.
@@ -1226,11 +953,11 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * Put a status bucket's kept plan cards back in the dataset the grid renders from.
      *
      * The active bucket can still hold only the favourite plans of the favourites-only first
-     * request. Such a list is shown under the favourites pill, whose ghost card offers the rest:
+     * request. Such a list is shown under the pressed star, whose ghost card offers the rest:
      * under "Show all" it would sit beside a count the grid does not hold, with nothing to load
      * the missing plans. Two cases leave the filter off, and the rest of the list is fetched
      * instead: a search, which runs over every card (see searchNeedsPlans()), and favourites
-     * being disabled, when neither the pill nor its ghost card is drawn (see
+     * being disabled, when neither the star nor its ghost card is drawn (see
      * loadWhatFavouritesLeftOut()).
      *
      * @param {Object} state Application state.
@@ -1301,7 +1028,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         state.activeFilters.plan_tag1 = '';
         state.activeFilters.plan_tag2 = '';
         /* eslint-enable camelcase */
-        state.filtersRendered = false;
         state.cardsRendered.plan = false;
         clearError(container);
 
@@ -1321,7 +1047,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         }
 
         /* Until the response lands, nothing may show the cards of the bucket being left under the
-           new pill: any render in between (a competency load, a search) would otherwise draw them
+           new bucket: any render in between (a competency load, a search) would otherwise draw them
            over the skeleton, and the rebuilt bar would offer their tag values. They are kept in
            statusCards, where the failure path finds them. */
         state.statusLoading = bucket;
@@ -1349,7 +1075,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 state.fullDatasetLoaded.plan = true;
             }
             showBucketCards(state, bucket);
-            state.filtersRendered = false;
             state.cardsRendered.plan = false;
             rerender(container, state, options);
             loadWhatFavouritesLeftOut(container, state, options);
@@ -1375,14 +1100,13 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
             state.activeFilters.plan_tag1 = filters.tag1;
             state.activeFilters.plan_tag2 = filters.tag2;
             /* eslint-enable camelcase */
-            state.filtersRendered = false;
             state.cardsRendered.plan = false;
             rerender(container, state, options);
             showError(container, options.labels.loaderror);
             /* Fetch what the bucket gone back to is missing and nothing on screen offers, as the
                cached path above does and for the reasons given there. A response that disabled
                favourites during the switch, followed by a failed fetch of what they left out,
-               would otherwise leave the active list at its favourite plans, with no pill and no
+               would otherwise leave the active list at its favourite plans, with no star and no
                ghost card to reach the rest. */
             if (searched && searchNeedsPlans(state)) {
                 loadGroupDataset(container, state, options, 'plan');
@@ -1482,7 +1206,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 }
 
                 updateFavouriteCounts(state);
-                state.filtersRendered = false;
                 rerender(container, state, options);
                 // A follow-up load counts in before this one counts out, so the loading line stays up.
                 const next = loadWhatFavouritesLeftOut(container, state, options);
@@ -1499,6 +1222,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 // No render follows a failure: the empty-state line held for this load is settled here.
                 updateEmptyState(container, state, options.labels);
                 settleFocusRequest(container, state);
+                drawBars(container, state, options);
             });
 
         if (loadPlans) {
@@ -1533,7 +1257,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * A response says so when an admin disables favourites in the middle of a session, and
      * state.applySharedMetadata() then drops the favourites filters. The lists those filters
      * narrowed can still miss their other cards, and with favourites off nothing on screen offers
-     * them: no favourites pill, no ghost card.
+     * them: no star, no ghost card.
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
@@ -1561,7 +1285,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
             state.favouriteFilterActive.competency = false;
         }
 
-        state.filtersRendered = false;
 
         // Determine which group(s) still need loading.
         const groupToLoad = type || '';
@@ -1579,19 +1302,18 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         }
 
         loadGroupDataset(container, state, options, groupToLoad);
+        // The press shows at once; the cards follow with the response.
+        drawBars(container, state, options);
     }
 
     /**
-     * Read each section's search field into the state; a section without a field searches nothing.
+     * Take what each section's search holds as the text its cards are matched with.
      *
-     * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
      */
-    function readSearch(container, state) {
+    function readSearch(state) {
         TYPES.forEach((type) => {
-            const field = searchField(container, type);
-            state.searchTerm[type] = field ? field.value.trim() : '';
-            state.normalizedSearch[type] = normalizeText(state.searchTerm[type]);
+            state.normalizedSearch[type] = normalizeText(state.searchTerm[type].trim());
         });
     }
 
@@ -1611,7 +1333,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      */
     function runSearch(container, state, options) {
         const before = Object.assign({}, state.normalizedSearch);
-        readSearch(container, state);
+        readSearch(state);
         TYPES.forEach((type) => {
             if (state.normalizedSearch[type] && state.normalizedSearch[type] !== before[type]) {
                 state.favouriteFilterActive[type] = false;
@@ -1624,7 +1346,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         if (needPlans || needCompetencies) {
             const group = loadGroupFor(needPlans, needCompetencies);
             return loadGroupDataset(container, state, options, group).then(() => {
-                readSearch(container, state);
+                readSearch(state);
                 rerender(container, state, options);
                 return null;
             });
@@ -1656,145 +1378,124 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         }
 
         applyFilters(state);
-        syncFilterActiveState(container, state);
-        applyVisibility(container, favType,
-            favType === 'plan' ? state.filteredDataset.plancards : state.filteredDataset.competencycards);
-        updateClearFilterButtons(container, state);
+        applyVisibility(container, favType, cardsOf(state.filteredDataset, favType));
         renderGhostCards(container, state, options.labels);
         updateEmptyState(container, state, options.labels);
-        syncLines(container, state);
+        drawBars(container, state, options);
     }
 
+    /** Each block's pending search, keyed by its container: both sections share one debounce. */
+    const searchTimers = new WeakMap();
+
     /**
-     * Release every tag filter of a section: the panel's "Clear filters", "Clear all" and the chips.
+     * Release everything in force in a section: its text, its tags and its star.
      *
+     * Releasing the star while the favourites-only first request left cards out fetches them.
+     *
+     * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
+     * @param {Object} options Init options.
      * @param {string} type 'plan' or 'competency'.
      */
-    function clearTags(state, type) {
+    function clearSection(container, state, options, type) {
+        clearTimeout(searchTimers.get(container));
+        state.searchTerm[type] = '';
         state.activeFilters[type + '_tag1'] = '';
         state.activeFilters[type + '_tag2'] = '';
+        const starred = state.favouriteFilterActive[type];
+        // Both sections share the debounce just cleared, so a text waiting in the other one runs here too.
+        runSearch(container, state, options);
+        if (starred) {
+            showAllItems(container, state, options, type);
+        }
     }
 
     /**
-     * Arm the filter line of each section (block_dimensions/filter_line), with the hooks it applies
-     * filters through.
+     * Switch the plan grid to the bucket the reader chose, and remember it for their next visit.
      *
-     * Every count a suggestion offers is taken without the section's typed text, since choosing it
-     * empties the field first; a bucket offers the server's count of its plan cards. A filter in
-     * force, or one that would leave nothing, is not offered.
+     * @param {HTMLElement} container Block container.
+     * @param {Object} state Application state.
+     * @param {Object} options Init options.
+     * @param {string} bucket 'active', 'review' or 'complete'.
+     */
+    function chooseStatus(container, state, options, bucket) {
+        if (bucket === state.planStatus || state.statusLoading) {
+            return;
+        }
+        options.openstatus = bucket;
+        // A choice that could not be kept is still made: it holds for this page.
+        setUserPreference('block_dimensions_planstatus', bucket).catch(() => null);
+        pickStatus(container, state, options, bucket);
+    }
+
+    /**
+     * Put a suggested filter in force. The bar has emptied the section's text just before.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {Object} state Application state.
+     * @param {Object} options Init options.
+     * @param {string} type 'plan' or 'competency'.
+     * @param {string} key The suggestion's key: status, star or a tag field, a colon and the value.
+     */
+    function applySuggestion(container, state, options, type, key) {
+        const at = key.indexOf(':');
+        const field = key.slice(0, at);
+        const value = key.slice(at + 1);
+        clearTimeout(searchTimers.get(container));
+        runSearch(container, state, options);
+        if (field === 'status') {
+            chooseStatus(container, state, options, value);
+        } else if (field === 'star') {
+            pressStar(container, state, options, type);
+        } else {
+            state.activeFilters[field] = value;
+            rerender(container, state, options);
+        }
+    }
+
+    /**
+     * Arm the bar of each section, with what each of its presses does.
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
      * @param {Object} options Init options.
      */
-    function armLines(container, state, options) {
-        const lines = {};
+    function armBars(container, state, options) {
+        const bars = {};
         TYPES.forEach((type) => {
-            const toolbar = lineToolbar(container, type);
-            if (!toolbar) {
-                return;
-            }
-            const labels = options.labels || {};
-            const cards = (filtered) => {
-                const dataset = filtered ? state.filteredDataset : state.rawDataset;
-                return type === 'plan' ? dataset.plancards : dataset.competencycards;
-            };
-            lines[type] = FilterLine.create(toolbar, {
-                filters: () => {
-                    const found = [];
-                    toolbar.querySelectorAll('.dims-status-filter-btn[data-status-filter]').forEach((pill) => {
-                        if (!pill.hidden && pill.getAttribute('aria-checked') !== 'true' && !state.statusLoading) {
-                            const count = state.planCounts[pill.dataset.statusFilter] || 0;
-                            found.push({
-                                label: labels['status' + pill.dataset.statusFilter] || pill.textContent.trim(),
-                                group: labels.statusfilter || '',
-                                count: count > 0 ? count : null,
-                                apply: () => pickStatus(container, state, options, pill.dataset.statusFilter)
-                            });
-                        }
+            bars[type] = FilterBar.create(container.querySelector('[data-bar-type="' + type + '"]'), {
+                onScope: (bucket) => chooseStatus(container, state, options, bucket),
+                onFavourites: () => pressStar(container, state, options, type),
+                onFacets: (values) => {
+                    ['tag1', 'tag2'].map((tag) => type + '_' + tag).forEach((field) => {
+                        state.activeFilters[field] = (values[field] || [''])[0];
                     });
-                    const star = toolbar.querySelector('[data-region="dims-line-star"]');
-                    if (star && !star.hidden && star.getAttribute('aria-pressed') !== 'true') {
-                        const count = countWith(state, type, {favourite: true}, false);
-                        if (count > 0) {
-                            found.push({label: star.title, group: '', count: count, apply: () => star.click()});
-                        }
-                    }
-                    tagGroups(state, type, cards(false)).forEach((group) => {
-                        const words = tagLabel(state, type, group.tag, labels);
-                        group.values.forEach((value) => {
-                            if (state.activeFilters[group.field] === value) {
-                                return;
-                            }
-                            const changes = {};
-                            changes[group.field] = value;
-                            const count = countWith(state, type, changes, false);
-                            if (count > 0) {
-                                found.push({label: value, group: words, count: count, apply: () => {
-                                    state.activeFilters[group.field] = value;
-                                    rerender(container, state, options);
-                                }});
-                            }
-                        });
-                    });
-                    return found;
-                },
-                chips: () => tagGroups(state, type, cards(false))
-                    .filter((group) => !!state.activeFilters[group.field])
-                    .map((group) => ({
-                        key: group.field,
-                        label: state.activeFilters[group.field],
-                        release: () => {
-                            state.activeFilters[group.field] = '';
-                            rerender(container, state, options);
-                        }
-                    })),
-                items: () => {
-                    const list = container.querySelector('[data-cards-type="' + type + '"]');
-                    return cards(true).map((card) => ({
-                        label: card.name || '',
-                        element: list ? list.querySelector('li[data-card-id="' + selectorValue(String(card.id)) + '"]') : null
-                    })).filter((item) => !!item.element);
-                },
-                openItem: (element) => {
-                    const link = cardLink(element);
-                    if (link) {
-                        link.focus();
-                    }
-                    element.scrollIntoView({block: 'nearest'});
-                },
-                dropTerm: () => {
-                    clearTimeout(searchTimers.get(container));
-                    runSearch(container, state, options);
-                },
-                clearAll: () => {
-                    clearTags(state, type);
                     rerender(container, state, options);
                 },
-                shown: () => cards(true).length
+                onClearAll: () => clearSection(container, state, options, type),
+                onSearch: (text) => {
+                    // The field shows what is typed at once; the cards follow when the typing rests.
+                    state.searchTerm[type] = text;
+                    drawBars(container, state, options);
+                    clearTimeout(searchTimers.get(container));
+                    searchTimers.set(container, setTimeout(() => runSearch(container, state, options), 120));
+                },
+                onSuggestedFilter: (key) => applySuggestion(container, state, options, type, key),
+                onSuggestedItem: (id) => {
+                    const item = visibleItems(container, type).find((candidate) => candidate.dataset.cardId === id);
+                    const link = item ? cardLink(item) : null;
+                    if (link) {
+                        link.focus();
+                        item.scrollIntoView({block: 'nearest'});
+                    }
+                }
             });
         });
-        LINES.set(container, lines);
+        BARS.set(container, bars);
     }
 
-    /** Each block's pending search, keyed by its container: both fields share one debounce. */
-    const searchTimers = new WeakMap();
-
     function bindEvents(container, state, options) {
-        // Both sections' fields share one debounce, so a text typed in each at once is one fetch.
-        TYPES.forEach((type) => {
-            const field = searchField(container, type);
-            if (!field) {
-                return;
-            }
-            field.addEventListener('input', () => {
-                clearTimeout(searchTimers.get(container));
-                searchTimers.set(container, setTimeout(() => runSearch(container, state, options), 120));
-            });
-        });
-
-        // One delegated click handler for the cards and the filter lines.
+        // One delegated click handler for the cards.
         container.addEventListener('click', (e) => {
             // Trail items are real links, so the keyboard reaches and follows them natively
             // (WCAG 2.1.1). A link carrying a plan id is intercepted only to call the
@@ -1830,29 +1531,12 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 return;
             }
 
-            // Handle a status pill click: swap the plan grid to that bucket.
-            const statusBtn = e.target.closest('.dims-status-filter-btn');
-            if (statusBtn) {
-                e.preventDefault();
-                pickStatus(container, state, options, statusBtn.dataset.statusFilter);
-                return;
-            }
-
-            // Handle "Clear filters" in a section's panel: its tag filters, not its star.
-            const clearBtn = e.target.closest('.dims-clear-filters-btn');
-            if (clearBtn) {
-                e.preventDefault();
-                clearTags(state, clearBtn.dataset.clearType);
-                state.filtersRendered = false;
-                rerender(container, state, options);
-                return;
-            }
-
-            // Handle "Clear filters" under a section with no result.
+            // Handle "Clear filters" under a section with no result. The button goes with its message.
             const sectionClear = e.target.closest('[data-empty-clear]');
             if (sectionClear) {
                 e.preventDefault();
-                clearSection(container, sectionClear.dataset.emptyClear);
+                focusBlock(container);
+                clearSection(container, state, options, sectionClear.dataset.emptyClear);
                 return;
             }
 
@@ -1881,32 +1565,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 return;
             }
 
-            // Handle a section's favourites star.
-            const star = e.target.closest('[data-fav-star]');
-            if (star) {
-                e.preventDefault();
-                pressStar(container, state, options, star.dataset.favStar);
-                return;
-            }
-
-            // Handle tag filter tab clicks.
-            const tab = e.target.closest('.dims-filter-tab.dims-tag-filter-btn');
-            if (!tab) {
-                return;
-            }
-
-            state.activeFilters[tab.dataset.filterField] = tab.dataset.filterValue || '';
-            rerender(container, state, options);
-        });
-
-        container.addEventListener('change', (e) => {
-            const select = e.target.closest('.dims-filter-select');
-            if (!select) {
-                return;
-            }
-
-            state.activeFilters[select.dataset.filterField] = select.value || '';
-            rerender(container, state, options);
         });
 
         const retryButton = container.querySelector('.dims-error-retry');
@@ -1917,6 +1575,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 if (document.activeElement === retryButton) {
                     focusBlock(container);
                 }
+                hideBars(container);
                 loadData(container, state, options);
             });
         }
@@ -1940,7 +1599,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     }
 
     function resetRenderedState(container, state) {
-        state.filtersRendered = false;
         state.cardsRendered.plan = false;
         state.cardsRendered.competency = false;
 
@@ -1957,10 +1615,8 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     /**
      * Put the block's markup back to the shell the page served, for a new session.
      *
-     * Bumping the render token stops a card list still being rendered in batches. The status pills
-     * and the panels' tag groups go with the dataset they were built from, and the lines are hidden
-     * until the new dataset lands, so nothing left on screen can start a request for the session
-     * being replaced.
+     * Bumping the render token stops a card list still being rendered in batches. The bars go until the
+     * new dataset lands, so nothing left on screen can start a request for the session being replaced.
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state, already reset by resetSession().
@@ -1968,11 +1624,6 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      */
     function resetView(container, state, labels) {
         container.dataset.renderToken = String(++state.renderToken);
-        container.querySelectorAll('.dims-filters-host, [data-region="dims-line-scope"]').forEach((host) => {
-            FilterTabsNav.destroyAll(host);
-            host.innerHTML = '';
-        });
-        syncLines(container, state);
         clearStatusSkeleton(container, state, labels);
         resetRenderedState(container, state);
         container.querySelectorAll('.dims-section-header, .dims-section-empty, .dims-empty-state').forEach((element) => {
@@ -1985,7 +1636,10 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      *
      * Either way it starts from the state the block opens in (resetSession(), resetView()), so
      * every branch below fetches the groups it needs and renders both card lists. The search term
-     * is read from the input, which may hold one on a retry or when the browser put a value back.
+     * is kept from before a retry.
+     *
+     * A reader who last chose another bucket is taken there once the first dataset says it holds plans. The
+     * first request still asks for the active one: the competency cards are built from its plans alone.
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
@@ -1997,7 +1651,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         resetView(container, state, options.labels);
         clearError(container);
 
-        readSearch(container, state);
+        readSearch(state);
 
         // Phase 1: if favourites are enabled, load only favourites first.
         const useFavouritesFirst = state.favouritesEnabled;
@@ -2097,6 +1751,9 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 } else {
                     next = loadGroupDataset(container, state, options, group);
                 }
+                if (state.planCounts[options.openstatus] > 0) {
+                    pickStatus(container, state, options, options.openstatus);
+                }
                 // The first request counts out last, so a fetch of the rest keeps the line up.
                 endGroupLoad(container, state, options.labels);
                 return next;
@@ -2106,6 +1763,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                     return;
                 }
                 endGroupLoad(container, state, options.labels);
+                hideBars(container);
                 showError(container, options.labels.loaderror);
             });
     }
@@ -2120,7 +1778,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         const state = createState(safeOptions);
         safeOptions.labels = safeOptions.labels || {};
         bindEvents(container, state, safeOptions);
-        armLines(container, state, safeOptions);
+        armBars(container, state, safeOptions);
         loadData(container, state, safeOptions);
     }
 

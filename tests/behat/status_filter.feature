@@ -2,7 +2,7 @@
 Feature: The plan status filter keeps the competency cards within reach
   In order to reach my competencies whichever plans I am looking at
   As a learner whose active plan shows competency cards rather than a plan card
-  The Active pill must stay on offer, uncounted when it has no plan card, and the competency cards must load from any bucket
+  The Active status must stay on offer, uncounted when it has no plan card, and the competency cards must load from any bucket
 
   Background:
     Given the following "users" exist:
@@ -44,25 +44,25 @@ Feature: The plan status filter keeps the competency cards within reach
     And the following config values are set as admin:
       | defaulthomepage | 1 |
 
-  # Without the Active pill on the Completed bucket the status group would hold a single bucket and
+  # Without Active on the Completed bucket the status group would hold a single bucket and
   # not be drawn at all, leaving the competency cards with no way back to their own bucket.
   Scenario: A learner goes to the completed plans and back to the competency cards
     When I log in as "student1"
     Then I should see "Safe lifting" in the ".block_dimensions [data-cards-type=competency]" "css_element"
-    And the "aria-checked" attribute of ".block_dimensions [data-status-filter=active]" "css_element" should contain "true"
+    And the "Active" plan status should be chosen in the Dimensions block
     # The count is of plan cards, and this bucket draws none.
-    And ".dims-filter-count" "css_element" should not exist in the ".block_dimensions [data-status-filter=active]" "css_element"
-    And I should see "1" in the ".block_dimensions [data-status-filter=complete] .dims-filter-count" "css_element"
+    And the "Active" plan status should count "nothing" in the Dimensions block
+    And the "Completed" plan status should count "1" in the Dimensions block
     And I should not see "No active plans at the moment."
-    When I click on ".block_dimensions [data-status-filter=complete]" "css_element"
+    When I choose the "Completed" plan status in the Dimensions block
     Then I should see "Induction 2025" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     # The competency cards belong to the active plans, whichever bucket the plan grid shows.
     And I should see "Safe lifting" in the ".block_dimensions [data-cards-type=competency]" "css_element"
-    And the "aria-checked" attribute of ".block_dimensions [data-status-filter=active]" "css_element" should contain "false"
-    And ".dims-filter-count" "css_element" should not exist in the ".block_dimensions [data-status-filter=active]" "css_element"
-    When I click on ".block_dimensions [data-status-filter=active]" "css_element"
+    And the "Active" plan status should not be chosen in the Dimensions block
+    And the "Active" plan status should count "nothing" in the Dimensions block
+    When I choose the "Active" plan status in the Dimensions block
     Then I should not see "Induction 2025"
-    And the "aria-checked" attribute of ".block_dimensions [data-status-filter=active]" "css_element" should contain "true"
+    And the "Active" plan status should be chosen in the Dimensions block
     And I should see "Safe lifting" in the ".block_dimensions [data-cards-type=competency]" "css_element"
     And I should not see "No active plans at the moment."
 
@@ -75,17 +75,16 @@ Feature: The plan status filter keeps the competency cards within reach
     And I log in as "student1"
     And I click on "Add to favourites" "button" in the "Safe lifting" "list_item"
     # The competencies' star is drawn once the section holds a favourite.
-    And ".block_dimensions [data-fav-star=competency]" "css_element" should be visible
+    And ".block_dimensions [data-bar-type=competency] [aria-pressed]" "css_element" should be visible
     And I reload the page
     And I should see "Safe lifting" in the ".block_dimensions [data-cards-type=competency]" "css_element"
-    And the "aria-pressed" attribute of ".block_dimensions [data-fav-star=competency]" "css_element" should contain "true"
+    And the "aria-pressed" attribute of ".block_dimensions [data-bar-type=competency] [aria-pressed]" "css_element" should contain "true"
     # The ghost card offers the cards the first request left out, so "Fire drill" is not loaded yet.
     And ".dims-ghost-card" "css_element" should exist in the ".block_dimensions [data-cards-type=competency]" "css_element"
     And I should not see "Fire drill"
-    And I click on ".block_dimensions [data-status-filter=complete]" "css_element"
+    And I choose the "Completed" plan status in the Dimensions block
     And I should see "Induction 2025" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    # In the block drawer the competencies' line is folded: its search is an icon until pressed.
-    And I click on "Search competencies" "button" in the ".block_dimensions [data-line-type=competency]" "css_element"
-    When I set the field "Search competencies" to "Fire"
+    And I click on "Search competencies" "button" in the ".block_dimensions [data-bar-type=competency]" "css_element"
+    When I set the field with xpath "//*[@data-bar-type='competency']//input" to "Fire"
     Then I should see "Fire drill" in the ".block_dimensions [data-cards-type=competency]" "css_element"
     And I should not see "Safe lifting"

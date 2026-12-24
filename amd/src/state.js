@@ -55,7 +55,7 @@ define([], function() {
                 plancards: [],
                 competencycards: []
             },
-            // Each section's search, from its own filter line: it searches that section's cards alone.
+            // Each section's search, from its own filter bar: it searches that section's cards alone.
             searchTerm: {plan: '', competency: ''},
             normalizedSearch: {plan: '', competency: ''},
             activeFilters: {
@@ -98,7 +98,6 @@ define([], function() {
             // is still the current one. See resetSession().
             session: 0,
             renderToken: 0,
-            filtersRendered: false,
             cardsRendered: {
                 plan: false,
                 competency: false
@@ -125,7 +124,7 @@ define([], function() {
      * (their responses are dropped too), the flags saying the dataset arrived or a group or a card
      * list is complete, a focus to give back, the favourites filter and the tag filters. A flag left set would make the
      * next load skip a fetch or a render it needs, and a fetch left recorded would make it wait
-     * for a response that is dropped. Kept are the search terms, which their inputs still hold, the
+     * for a response that is dropped. Kept are the search terms, which the bars still show, the
      * settings the server sent last, and renderToken, which must never repeat. session goes up by
      * one, so a response to a request of the previous session can be told apart and dropped.
      *
@@ -150,10 +149,10 @@ define([], function() {
      * settings, whichever status bucket or card type it was asked for, and each is the server's
      * latest word on them. Every response handler in filters.js calls this before merging the cards
      * it asked for, so no handler can leave one of them stale: the counts and hasactiveplans decide
-     * which status pills are drawn, and the other two shape the filter bar.
+     * which status buckets are offered, and the other two shape the filter bar.
      *
      * Favourites can be disabled by an admin in the middle of a session. Both favourites filters
-     * are then dropped: the bar draws no favourites pill and the grid no ghost card while they are
+     * are then dropped: the bar draws no star and the grid no ghost card while they are
      * off, so a filter left on would hide the other cards with nothing on screen to show them. The
      * lists still holding only the favourites of the first request are fetched by filters.js; see
      * loadWhatFavouritesLeftOut() there.
@@ -223,19 +222,7 @@ define([], function() {
     }
 
     /**
-     * How many tag filters of a section are in force: the Filters badge, and whether its panel offers
-     * "Clear filters". The favourites star is on the line itself and is not one of them.
-     *
-     * @param {Object} state Application state.
-     * @param {string} type 'plan' or 'competency'.
-     * @return {number}
-     */
-    function activeTagCount(state, type) {
-        return (state.activeFilters[type + '_tag1'] ? 1 : 0) + (state.activeFilters[type + '_tag2'] ? 1 : 0);
-    }
-
-    /**
-     * How many of a section's loaded cards would show with some of its filters changed.
+     * The section's loaded cards that would show with some of its filters changed.
      *
      * The counts on the Filters panel's options keep the section's search (withSearch), and the
      * counts the suggestions offer leave it out, since choosing a suggestion empties the field
@@ -245,9 +232,9 @@ define([], function() {
      * @param {string} type 'plan' or 'competency'.
      * @param {Object} changes Optional favourite (boolean) and tag fields (type + '_tag1'...) to override.
      * @param {boolean} withSearch Whether the section's search applies.
-     * @return {number}
+     * @return {Array}
      */
-    function countWith(state, type, changes, withSearch) {
+    function cardsWith(state, type, changes, withSearch) {
         const view = {
             favouriteFilterActive: Object.assign({}, state.favouriteFilterActive),
             activeFilters: Object.assign({}, state.activeFilters),
@@ -261,7 +248,20 @@ define([], function() {
             }
         });
         const cards = type === 'plan' ? state.rawDataset.plancards : state.rawDataset.competencycards;
-        return cards.filter((card) => isCardVisible(card, view, type)).length;
+        return cards.filter((card) => isCardVisible(card, view, type));
+    }
+
+    /**
+     * How many cards cardsWith() finds.
+     *
+     * @param {Object} state Application state.
+     * @param {string} type 'plan' or 'competency'.
+     * @param {Object} changes See cardsWith().
+     * @param {boolean} withSearch Whether the section's search applies.
+     * @return {number}
+     */
+    function countWith(state, type, changes, withSearch) {
+        return cardsWith(state, type, changes, withSearch).length;
     }
 
     /**
@@ -281,7 +281,7 @@ define([], function() {
         applySharedMetadata,
         isCardVisible,
         applyFilters,
-        activeTagCount,
+        cardsWith,
         countWith,
         updateFavouriteCounts
     };

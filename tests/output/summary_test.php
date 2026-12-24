@@ -71,8 +71,8 @@ final class summary_test extends advanced_testcase {
     /**
      * The shell's labelsjson payload carries every label of the status filter.
      *
-     * The pills are drawn by JavaScript from this payload alone: a label missing here does not
-     * fail anything, it silently draws the bucket's internal key at the learner.
+     * The scope's cells are drawn by JavaScript from this payload alone: a label missing here does not
+     * fail anything, it silently draws an empty cell.
      *
      * @return void
      */
@@ -100,13 +100,7 @@ final class summary_test extends advanced_testcase {
         }
 
         // Control: the payload is the one the client reads, so an old label is still in it.
-        $this->assertArrayHasKey('filterall', $labels);
-
-        // The favourites pills and the phone's sliders toggle are gone: the line's star and its
-        // folding replaced them, and their words with them.
-        foreach (['myfavourites', 'showallitems', 'togglefilters'] as $gone) {
-            $this->assertArrayNotHasKey($gone, $labels);
-        }
+        $this->assertArrayHasKey('loaderror', $labels);
     }
 
     /**
