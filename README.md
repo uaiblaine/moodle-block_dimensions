@@ -11,7 +11,7 @@ Cards carry the covers, colours, tags and display modes managed in
 [Competency Dimensions](https://github.com/uaiblaine/moodle-local_dimensions) (`local_dimensions`),
 and each section has a filter bar of its own: status, search, favourites and filter chips.
 
-![The Dimensions page: the plans section with its plan status, search, favourites star and Filters, three favourite plan cards with covers, tags and competency trails, a ghost card counting the remaining plans, and the competencies section below](docs/screenshots/01-block-page.png)
+![The Dimensions page: the plans section with its plan status, the number of plans, the favourites star, Filters and the search, three favourite plan cards with covers, tags and competency trails, a ghost card counting the remaining plans, and the competencies section below](docs/screenshots/01-block-page.png)
 
 Moodle gives every learner a learning plan, but no fast way back into it: plans sit several clicks
 deep in the profile, and the Dashboard, the page learners actually open every session, says
@@ -50,7 +50,7 @@ horizontal one, which gives the trail a column of its own.
 Competency cards
 ----------------
 
-![Six competency cards with their covers, tags, stars and Access buttons, under the section's filter bar](docs/screenshots/03-competency-cards.png)
+![The section's filter bar, counting 27 competencies, over six competency cards with their covers, tags, stars and Access buttons](docs/screenshots/03-competency-cards.png)
 
 Templates in the *competencies* display mode expand into one card per competency, showing only
 competencies linked to at least one visible course, and once even when several plans share them.
@@ -104,11 +104,11 @@ Each bar measures its own width. In a narrow column or on a phone the plan statu
 own, the open search takes the whole line and the panel is a bottom sheet.
 
 <p>
-<img src="docs/screenshots/09-mobile.png" alt="The block on a phone: search, star and Filters on the first line, the plan status on the second, and one card per row" width="250">
+<img src="docs/screenshots/09-mobile.png" alt="The block on a phone: the count, the star, Filters and the search on the first line, the plan status on the second, and one card per row with its image on top" width="250">
 &nbsp;&nbsp;
-<img src="docs/screenshots/10-mobile-sheet.png" alt="On a phone: the plans section's Filters panel as a bottom sheet, with the Focus area and Career stage filters as dropdowns and a Show 6 button" width="250">
+<img src="docs/screenshots/10-mobile-sheet.png" alt="On a phone: the plans section's Filters panel as a bottom sheet, with the Focus area and Career stage filters, a count on each value and a Show 3 button" width="250">
 &nbsp;&nbsp;
-<img src="docs/screenshots/11-mobile-search.png" alt="On a phone: the plans search grown over the line with lead typed, suggesting the Leadership filter and one matching plan, with a close button" width="250">
+<img src="docs/screenshots/11-mobile-search.png" alt="On a phone: the plans search open over the whole line with lead typed, suggesting the Leadership filter and one matching plan" width="250">
 </p>
 
 Nothing on the line is remembered between visits.
