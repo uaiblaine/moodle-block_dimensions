@@ -34,7 +34,7 @@ Feature: The block's search, favourites star and tag filters keep the cards with
     And I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     And ".block_dimensions [data-section-empty=plan]" "css_element" should not be visible
     When I click on "Search plans" "button" in the ".block_dimensions [data-bar-type=plan]" "css_element"
-    And I set the field "Search plans…" to "zzz"
+    And I set the field with xpath "//*[@data-bar-type='plan']//input" to "zzz"
     Then I should see "No results found." in the ".block_dimensions [data-section-empty=plan]" "css_element"
     And I should not see "Teaching practice"
     And I should not see "No competencies in your plans."
@@ -85,7 +85,7 @@ Feature: The block's search, favourites star and tag filters keep the cards with
     And I choose the "Completed" plan status in the Dimensions block
     And I should see "Induction 2025" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     And I click on "Search plans" "button" in the ".block_dimensions [data-bar-type=plan]" "css_element"
-    And I set the field "Search plans…" to "Field"
+    And I set the field with xpath "//*[@data-bar-type='plan']//input" to "Field"
     # Precondition: the search has run over the completed plans before the switch; a switch made
     # before it runs would leave the search handler, not the switch, to fetch the missing plans.
     And I should see "No results found." in the ".block_dimensions [data-section-empty=plan]" "css_element"
