@@ -6,12 +6,19 @@
     "url": "/blocks/dimensions/index.php",
     "caption": "The Dimensions page: plan cards with covers, tags and a competency trail, and the competency cards below",
     "camp": true,
+    "viewport": "1440x900",
     "actions": [
       {
-        "wait-for": ".block-dimensions-kit-bar"
+        "wait-for": "[data-bar-type=\"plan\"] .block-dimensions-kit-seg-cell:nth-of-type(1)"
       },
       {
-        "wait": 800
+        "wait": 1500
+      },
+      {
+        "click": "[data-bar-type=\"plan\"] .block-dimensions-kit-seg-cell:nth-of-type(1)"
+      },
+      {
+        "wait": 2500
       }
     ]
   },
@@ -22,15 +29,19 @@
     "url": "/blocks/dimensions/index.php",
     "caption": "The Completed bucket of the plans section, each card with its status chip, frozen trail and View plan button",
     "camp": true,
+    "viewport": "1440x900",
     "actions": [
       {
-        "wait-for": "[data-bar-type=\"plan\"] [role=\"radio\"]:last-of-type"
-      },
-      {
-        "click": "[data-bar-type=\"plan\"] [role=\"radio\"]:last-of-type"
+        "wait-for": "[data-bar-type=\"plan\"] .block-dimensions-kit-seg-cell:nth-of-type(3)"
       },
       {
         "wait": 1500
+      },
+      {
+        "click": "[data-bar-type=\"plan\"] .block-dimensions-kit-seg-cell:nth-of-type(3)"
+      },
+      {
+        "wait": 2500
       }
     ]
   },
@@ -41,12 +52,24 @@
     "url": "/blocks/dimensions/index.php",
     "caption": "Competency cards narrowed by two filters, shown as chips under the filter bar with Clear all",
     "camp": true,
+    "viewport": "1440x1440",
+    "clip": ".block-dimensions-content",
+    "pad": 16,
     "actions": [
       {
-        "wait-for": "[data-bar-type=\"competency\"] [aria-pressed]"
+        "wait-for": "[data-bar-type=\"plan\"] .block-dimensions-kit-seg-cell:nth-of-type(1)"
       },
       {
-        "click": "[data-bar-type=\"competency\"] [aria-pressed]"
+        "wait": 1500
+      },
+      {
+        "click": "[data-bar-type=\"plan\"] .block-dimensions-kit-seg-cell:nth-of-type(1)"
+      },
+      {
+        "wait": 2500
+      },
+      {
+        "click": "[data-bar-type=\"competency\"] [aria-label^=\"Favourites\"]"
       },
       {
         "wait": 2000
@@ -55,13 +78,13 @@
         "click": "[data-bar-type=\"competency\"] [aria-controls$=\"-filters\"]"
       },
       {
-        "wait-for": "[id$=\"-competency-filters\"]:not([hidden])"
+        "wait": 500
       },
       {
-        "click": "[id$=\"-competency-filters\"] .block-dimensions-kit-fpanel-group:nth-of-type(1) [role=\"radio\"]:nth-of-type(2)"
+        "click": "[id$=\"-competency-filters\"] .block-dimensions-kit-fpanel-group:nth-of-type(1) [role=\"radio\"]:nth-of-type(3)"
       },
       {
-        "click": "[id$=\"-competency-filters\"] .block-dimensions-kit-fpanel-group:nth-of-type(2) [role=\"radio\"]:nth-of-type(2)"
+        "click": "[id$=\"-competency-filters\"] .block-dimensions-kit-fpanel-group:nth-of-type(2) [role=\"radio\"]:nth-of-type(3)"
       },
       {
         "click": "[id$=\"-competency-filters\"] .btn-primary"
@@ -69,9 +92,6 @@
       {
         "wait": 1500
       }
-    ],
-    "viewport": "1440x1440",
-    "clip": ".block-dimensions-content",
-    "pad": 16
+    ]
   }
 ]
