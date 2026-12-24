@@ -14,3 +14,6 @@
 /tests/jsharness export-ignore
 /.mdlshield          export-ignore
 /mutations export-ignore
+# The React build's development twins and source maps: tracked, since `mdl ci` compares them with a fresh build.
+/js/esm/build/**/*.dev.js export-ignore
+/js/esm/build/**/*.js.map export-ignore

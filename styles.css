@@ -232,10 +232,6 @@ body[data-bs-theme="dark"],
        outline: 2px solid var(--block-dimensions-focus-ring);
        outline-offset: 2px;
 
-   Two exceptions, the filter tab and the tabs indicator, keep the same outline
-   at outline-offset: -2px, because their platter is overflow: hidden and would
-   clip an outset ring.
-
    Never draw a focus indicator with a box-shadow: it is not painted under
    forced-colors: active (Windows High Contrast Mode). Never set outline: none
    without drawing another indicator either: an author outline: none is
@@ -640,11 +636,6 @@ body[data-bs-theme="dark"],
     }
 }
 
-.block_dimensions .dims-status-spinner {
-    margin-left: 0.15rem;
-    font-size: 0.75rem;
-}
-
 /* ============================================
    COMPETENCY TRAIL - Horizontal Layout
    ============================================ */
@@ -799,8 +790,11 @@ body[data-bs-theme="dark"],
 /* ============================================
    PLAN CARD - Horizontal Layout
    ============================================ */
+/* The image stands beside the text while the card has room for both, and above it where it has not. The two bases
+   decide by the card's own width, never the screen's: a block in a side column is narrow on a wide screen. Their sum
+   stays under the grid's 26rem track, so a card in a row of cards never stacks. */
 .block_dimensions .plan-card-horizontal {
-    flex-direction: row;
+    flex-flow: row wrap;
 }
 
 .block_dimensions .plan-card-horizontal .plan-card-link {
@@ -809,7 +803,7 @@ body[data-bs-theme="dark"],
 }
 
 .block_dimensions .plan-card-image-wrapper-horizontal {
-    flex: 0 0 180px;
+    flex: 1 0 180px;
     position: relative;
     overflow: hidden;
 }
@@ -823,7 +817,8 @@ body[data-bs-theme="dark"],
 }
 
 .block_dimensions .plan-card-body-horizontal {
-    flex: 1;
+    /* Beside the image the body takes what is left; under it the image, which grows too, takes its line. */
+    flex: 999 1 14rem;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -969,17 +964,21 @@ body[data-bs-theme="dark"],
     z-index: 0;
 }
 
-/* Responsive — horizontal card stacks on mobile */
+/* Responsive — on a phone the horizontal card stacks whatever its width, the image a little lower */
 @media (max-width: 575.98px) {
 
     .block_dimensions .plan-card-horizontal,
     .block_dimensions .plan-card-horizontal .plan-card-link {
-        flex-direction: column;
+        flex-flow: column nowrap;
     }
 
     .block_dimensions .plan-card-image-wrapper-horizontal {
         flex: none;
         width: 100%;
+    }
+
+    .block_dimensions .plan-card-body-horizontal {
+        flex: 1;
     }
 
     .block_dimensions .plan-card-image-horizontal {
@@ -1137,1156 +1136,51 @@ body[data-bs-theme="dark"],
 }
 
 /* ============================================
-   FILTER LINE - one per section
+   FILTER BAR - one per section
    ============================================
-   Each section, plans and competencies, has a filter line of its own
-   (templates/filter_line.mustache, amd/src/filter_line.js;
-   moodle-dev/docs/filter-line/CONTRACT.md): the line, in the contract's slot
-   order - the status pills (plans only), the search, the star, Filters - and
-   the row of chips under it. The line is the positioned ancestor of every
-   floating layer, which opens under the LINE rather than under its own control.
-   Every control is 44px, the status platter's own height. */
-.block_dimensions .dims-line-toolbar {
-    display: flex;
-    flex-direction: column;
-    gap: 0.5rem;
+   The bar is the family's kit, the generated block that ends this file. Here are its place and the
+   skeleton that holds it: the bar's height, the count and its capsule at the end, and the search's. */
+.block_dimensions .dims-bar {
     margin-bottom: 1rem;
 }
 
-/* While the Filters panel is a bottom sheet the toolbar rises over the cards
-   under it, and under the site's own fixed navbar, which the sheet never reaches. */
-.block_dimensions .dims-line-toolbar.dims-line-toolbar--sheet {
-    position: relative;
-    z-index: 1029;
-}
-
-/* ONE row. It wraps where it does not fit, which is the whole of its narrow
-   behaviour without the module; the search is the item that grows and shrinks. */
-.block_dimensions .dims-line {
-    position: relative;
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.block_dimensions .dims-line-scope {
-    flex: 0 1 auto;
-    min-width: 0;
-}
-
-/* The search is a pill, its magnifier at the start and its eraser at the end.
-   The field keeps the eraser's room whether or not it shows. */
-.block_dimensions .dims-line-search {
-    position: relative;
-    flex: 1 1 14rem;
-    min-width: 0;
-}
-
-.block_dimensions .dims-line-searchicon {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-    left: 0.95rem;
-    display: flex;
-    align-items: center;
-    color: var(--block-dimensions-ink-muted);
-    font-size: 0.8125rem;
-    pointer-events: none;
-}
-
-/* ink-muted, not ink-faint, for the placeholder: ink-faint measures 3.16:1 on
-   this field's surface-alt ground in light mode, where ink-muted measures 6.90:1. */
-.block_dimensions .dims-line-search .dims-line-input {
-    width: 100%;
-    height: 44px;
-    padding: 0 2.75rem 0 2.4rem;
-    border: 1px solid var(--block-dimensions-line);
-    border-radius: 999px;
-    background: var(--block-dimensions-surface-alt);
-    color: var(--block-dimensions-ink);
-    font-size: 0.875rem;
-    appearance: none;
-    transition: border-color 150ms ease, background-color 150ms ease;
-}
-
-.block_dimensions .dims-line-search .dims-line-input::placeholder {
-    color: var(--block-dimensions-ink-muted);
-}
-
-.block_dimensions .dims-line-search .dims-line-input:focus {
-    border-color: var(--block-dimensions-accent);
-    background: var(--block-dimensions-surface);
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-/* The eraser is the field's one way to empty itself: the browser's own cross
-   goes, because the contract's eraser is never a cross. */
-.block_dimensions .dims-line-search .dims-line-input::-webkit-search-cancel-button {
+.block_dimensions .dims-bar-skeleton {
     display: none;
-}
-
-/* The eraser: a 24px square at the field's end, radius xs, shown only while there is text. The
-   field's own ground is surface-alt, so the hover ground is the same colour the contract names;
-   the eraser's focus ring is the icon buttons'. */
-.block_dimensions .dims-line-eraser {
-    position: absolute;
-    top: 10px;
-    right: 12px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 1.5rem;
-    height: 1.5rem;
-    padding: 0;
-    border: 0;
-    border-radius: 0.25rem;
-    background: transparent;
-    color: var(--block-dimensions-ink-muted);
-    cursor: pointer;
-}
-
-.block_dimensions .dims-line-eraser:hover {
-    background: var(--block-dimensions-surface-alt);
-    color: var(--block-dimensions-ink);
-}
-
-.block_dimensions .dims-line-eraser:focus-visible {
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-/* The eraser's tooltip: CSS only, after 100ms of rest, in place of a title attribute. It hangs above
-   the eraser with its end on the eraser's end, so the field's edge never clips it. */
-.block_dimensions .dims-line-eraser::after {
-    content: attr(data-dims-tip);
-    position: absolute;
-    right: 0;
-    bottom: calc(100% + 0.5rem);
-    z-index: 20;
-    width: max-content;
-    max-width: 16.25rem;
-    padding: 0.35rem 0.55rem;
-    border-radius: 0.375rem;
-    background: var(--block-dimensions-ink);
-    color: var(--block-dimensions-surface);
-    font-size: 0.75rem;
-    line-height: 1.35;
-    opacity: 0;
-    pointer-events: none;
-}
-
-.block_dimensions .dims-line-eraser:hover::after,
-.block_dimensions .dims-line-eraser:focus-visible::after {
-    opacity: 1;
-}
-
-@media (prefers-reduced-motion: no-preference) {
-    .block_dimensions .dims-line-eraser {
-        transition: background-color 150ms ease, color 150ms ease;
-    }
-
-    .block_dimensions .dims-line-eraser::after {
-        transition: opacity 150ms ease;
-    }
-
-    .block_dimensions .dims-line-eraser:hover::after,
-    .block_dimensions .dims-line-eraser:focus-visible::after {
-        transition-delay: 100ms;
-    }
-}
-
-/* The line's icon buttons - the search's icon and its close button, the star -
-   are 44px discs, the same face as the Filters control beside them. */
-.block_dimensions .dims-line-iconbtn {
-    display: inline-flex;
-    flex: 0 0 auto;
-    align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    padding: 0;
-    border: 1px solid var(--block-dimensions-line);
-    border-radius: 999px;
-    background: var(--block-dimensions-surface);
-    color: var(--block-dimensions-ink-muted);
-    cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease;
-}
-
-.block_dimensions .dims-line-iconbtn:hover {
-    background: var(--block-dimensions-surface-alt);
-    color: var(--block-dimensions-ink);
-}
-
-.block_dimensions .dims-line-iconbtn:focus-visible {
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.block_dimensions .dims-line-iconbtn[aria-expanded="true"] {
-    border-color: var(--block-dimensions-accent);
-    background: var(--block-dimensions-brand-tint);
-    color: var(--block-dimensions-brand-ink);
-}
-
-/* The star pressed: the filled glyph carries the state, the favourite colour
-   repeats it, on the disc's opaque surface. */
-.block_dimensions .dims-line-star[aria-pressed="true"],
-.block_dimensions .dims-line-star[aria-pressed="true"]:hover {
-    border-color: var(--block-dimensions-favourite);
-    background: var(--block-dimensions-surface);
-    color: var(--block-dimensions-favourite);
-}
-
-/* Filters: the funnel glyph, the word and the count badge. Its wrapper is no
-   positioned box, so the panel opens under the line. */
-.block_dimensions .dims-line-filters {
-    flex: 0 0 auto;
-}
-
-.block_dimensions .dims-line-filterstoggle {
-    position: relative;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    height: 44px;
-    padding: 0 1rem;
-    border: 1px solid var(--block-dimensions-line);
-    border-radius: 999px;
-    background: var(--block-dimensions-surface);
-    color: var(--block-dimensions-ink-muted);
-    font-size: 0.875rem;
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-    transition: background-color 150ms ease, color 150ms ease;
-}
-
-.block_dimensions .dims-line-filterstoggle:hover {
-    background: var(--block-dimensions-surface-alt);
-    color: var(--block-dimensions-ink);
-}
-
-.block_dimensions .dims-line-filterstoggle:focus-visible {
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.block_dimensions .dims-line-filterstoggle[aria-expanded="true"] {
-    border-color: var(--block-dimensions-accent);
-    background: var(--block-dimensions-brand-tint);
-    color: var(--block-dimensions-brand-ink);
-}
-
-/* The badge states its text colour: on-brand-fill on brand-fill, .btn-primary's
-   own pairing (Tier 1c). */
-.block_dimensions .dims-line-badge {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    min-width: 20px;
-    height: 20px;
-    padding: 0 6px;
-    border-radius: 999px;
-    background: var(--block-dimensions-brand-fill);
-    color: var(--block-dimensions-on-brand-fill);
-    font-size: 0.75rem;
-    font-weight: 600;
-    font-variant-numeric: tabular-nums;
-}
-
-/* The panel is a popover under the line, at its end; the module writes its top
-   from the line's measured bottom. It grows with its groups up to the line's width. */
-.block_dimensions .dims-line-panel {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    z-index: 20;
-    width: max-content;
-    max-width: 100%;
-    padding: 1rem 1.25rem;
-    border: 1px solid var(--block-dimensions-line);
-    border-radius: 0.75rem;
-    background: var(--block-dimensions-surface);
-    box-shadow: 0 8px 24px var(--block-dimensions-shadow);
-}
-
-/* A labelled group per tag: the label at the start on the one-line steps, above
-   its options from the third step. */
-.block_dimensions .dims-line-group {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    margin-bottom: 0.75rem;
-}
-
-.block_dimensions .dims-line-grouplabel {
-    flex: 0 0 auto;
-    min-width: 5rem;
-    color: var(--block-dimensions-ink-muted);
-    font-size: 0.8125rem;
-    font-weight: 600;
-}
-
-.block_dimensions .dims-line--s3 .dims-line-group,
-.block_dimensions .dims-line--s4 .dims-line-group {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0.35rem;
-}
-
-/* The panel's foot: "Clear filters" while a tag filter is in force, and
-   "Show N", which closes the panel on the list. */
-.block_dimensions .dims-line-panelfoot {
-    display: flex;
-    flex-wrap: wrap;
-    align-items: center;
     justify-content: flex-end;
     gap: 0.5rem;
 }
 
-.block_dimensions .dims-line-show {
-    min-height: 40px;
-    padding: 0 1rem;
-    border: 1px solid var(--block-dimensions-brand-fill);
-    border-radius: 999px;
-    background: var(--block-dimensions-brand-fill);
-    color: var(--block-dimensions-on-brand-fill);
-    font-size: 0.875rem;
-    font-weight: 600;
-    cursor: pointer;
+/* Without JavaScript no bar ever takes the skeleton's place. */
+.jsenabled .block_dimensions .dims-bar-skeleton {
+    display: flex;
 }
 
-.block_dimensions .dims-line-show:focus-visible {
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: 2px;
+.block_dimensions .dims-bar-skeleton > span {
+    width: 2.5rem;
+    height: 2.5rem;
+    border-radius: 12px;
+    background: var(--block-dimensions-surface-inset);
 }
 
-/* What only the module draws: the search's icon and the close button of the
-   search grown over the line. Each step that wants one says so below. */
-.block_dimensions .dims-line .dims-line-searchopen,
-.block_dimensions .dims-line .dims-line-searchclose {
-    display: none;
+.block_dimensions .dims-bar-skeleton > span:first-child {
+    width: 9rem;
 }
 
-/* ---- Folded by the module -----------------------------------------------
-   The module measures the line's OWN width and writes one step on it
-   (dims-line--s1 to s4): full; Filters without its word; the search as an icon
-   (dims-line--folded); two lines, the status pills on the second. Without the
-   module no step is ever written, so nothing below applies and the line wraps.
-
-   While measuring the line is one row that never wraps and no control shrinks
-   but the search, so a line that does not fit pushes a control past its edge,
-   which is what the module reads. On the two-line step the scope, which has a
-   line of its own, is out of the measure. Nothing is in transition: the
-   morph's rules are gated on the class's absence. */
-.block_dimensions .dims-line.dims-line--measuring {
-    flex-wrap: nowrap;
+@media (pointer: coarse) {
+    .block_dimensions .dims-bar-skeleton > span {
+        height: 2.75rem;
+    }
 }
 
-.block_dimensions .dims-line--measuring > * {
-    flex-shrink: 0;
-}
-
-.block_dimensions .dims-line--measuring > .dims-line-search {
-    flex-shrink: 1;
-}
-
-.block_dimensions .dims-line.dims-line--measuring.dims-line--s4 > .dims-line-scope {
-    display: none;
-}
-
-/* The one-line steps keep their one line: the module chose the step at which it fits. */
-.block_dimensions .dims-line.dims-line--s1,
-.block_dimensions .dims-line.dims-line--s2,
-.block_dimensions .dims-line.dims-line--s3 {
-    flex-wrap: nowrap;
-}
-
-/* The field's floor where it shares the line with every control: under it, the next step. */
-.block_dimensions .dims-line--s1 > .dims-line-search,
-.block_dimensions .dims-line--s2 > .dims-line-search {
-    min-width: 13rem;
-}
-
-/* From the second step Filters keeps its icon and its badge, and its word
-   leaves the picture but never the document: it is the button's accessible
-   name. The badge sits on the control's corner. */
-.block_dimensions .dims-line--s2 .dims-line-label,
-.block_dimensions .dims-line--s3 .dims-line-label,
-.block_dimensions .dims-line--s4 .dims-line-label {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    padding: 0;
-    overflow: hidden;
-    white-space: nowrap;
-    clip-path: inset(50%);
-}
-
-.block_dimensions .dims-line--s2 .dims-line-filterstoggle,
-.block_dimensions .dims-line--s3 .dims-line-filterstoggle,
-.block_dimensions .dims-line--s4 .dims-line-filterstoggle {
-    justify-content: center;
-    min-width: 44px;
-    padding: 0 13px;
-}
-
-.block_dimensions .dims-line--s2 .dims-line-badge,
-.block_dimensions .dims-line--s3 .dims-line-badge,
-.block_dimensions .dims-line--s4 .dims-line-badge {
-    position: absolute;
-    top: -6px;
-    right: -6px;
-}
-
-/* The third step, and the fourth where the field does not fit beside the other
-   controls: the field gives way to its icon. */
-.block_dimensions .dims-line--folded > .dims-line-search {
-    display: none;
-}
-
-.block_dimensions .dims-line.dims-line--folded > .dims-line-searchopen {
-    display: inline-flex;
-}
-
-/* The fourth step: two lines. The first holds the search, the star and Filters;
-   the status pills take the second, after every control in the document as on
-   the screen (the module moves them). Their platter scrolls sideways there and
-   never wraps. */
-.block_dimensions .dims-line--s4 > .dims-line-search {
-    flex: 1 1 8rem;
-    min-width: 7rem;
-}
-
-.block_dimensions .dims-line.dims-line--s4 > .dims-line-scope {
-    flex: 0 0 100%;
-}
-
-/* At the two-line step the panel is a bottom sheet: fixed to the foot of the
-   screen, the whole width, its top corners rounded, at most 80% of the screen
-   tall and scrolling inside itself. */
-.block_dimensions .dims-line--s4 .dims-line-panel {
-    position: fixed;
-    top: auto;
-    right: 0;
-    bottom: 0;
-    left: 0;
-    width: auto;
-    max-width: none;
-    max-height: 80vh;
-    overflow-y: auto;
-    overscroll-behavior: contain;
-    border-width: 1px 0 0;
-    border-radius: 1rem 1rem 0 0;
-}
-
-/* ---- The search grows over the line (the third and fourth steps) ---------
-   Pressing the icon, or focusing the field where it shows, opens it
-   (dims-line--searching): the other controls (dims-line-slides, and the status
-   pills of the third step) slide out - their cap, their size and their opacity -
-   the field takes the line and the close button its last place; the pills of
-   the two-line step stay on their own line. A control slid out is hidden once it
-   is out, so it leaves the focus order. At the first two steps nothing moves:
-   the suggestions open under the field. */
-.block_dimensions .dims-line.dims-line--searching {
-    column-gap: 0;
-}
-
-.block_dimensions .dims-line.dims-line--searching > .dims-line-search {
-    display: block;
-    flex: 1 1 auto;
-    min-width: 0;
-}
-
-.block_dimensions .dims-line.dims-line--searching > .dims-line-searchopen {
-    display: none;
-}
-
-.block_dimensions .dims-line.dims-line--searching > .dims-line-searchclose {
-    display: inline-flex;
-    margin-inline-start: 0.5rem;
-}
-
-.block_dimensions .dims-line--searching.dims-line--s3 > .dims-line-slides,
-.block_dimensions .dims-line--searching.dims-line--s3 > .dims-line-scope,
-.block_dimensions .dims-line--searching.dims-line--s4 > .dims-line-slides {
-    flex: 0 0 0;
-    min-width: 0;
-    max-width: 0;
-    margin: 0;
-    padding: 0;
-    overflow: hidden;
-    border-width: 0;
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-}
-
-/* The slide, where motion is welcome: a cap to travel from at rest, 220ms for
-   the size and 160ms for the opacity, and the visibility dropped only once the
-   slide is over (and given back at once). While the module measures nothing is
-   in transition: the last rule, which wins every tie. */
 @media (prefers-reduced-motion: no-preference) {
-    .block_dimensions .dims-line.dims-line--s3,
-    .block_dimensions .dims-line.dims-line--s4 {
-        transition: column-gap 220ms ease;
-    }
-
-    .block_dimensions .dims-line--s3 > .dims-line-slides,
-    .block_dimensions .dims-line--s3 > .dims-line-scope,
-    .block_dimensions .dims-line--s4 > .dims-line-slides {
-        max-width: 40rem;
-        transition:
-            max-width 220ms ease,
-            flex-basis 220ms ease,
-            opacity 160ms ease,
-            background-color 150ms ease,
-            color 150ms ease;
-    }
-
-    .block_dimensions .dims-line--searching.dims-line--s3 > .dims-line-slides,
-    .block_dimensions .dims-line--searching.dims-line--s3 > .dims-line-scope,
-    .block_dimensions .dims-line--searching.dims-line--s4 > .dims-line-slides {
-        transition:
-            max-width 220ms ease,
-            flex-basis 220ms ease,
-            opacity 160ms ease,
-            visibility 0s linear 220ms;
-    }
-
-    .block_dimensions .dims-line.dims-line.dims-line--measuring,
-    .block_dimensions .dims-line.dims-line--measuring > .dims-line-slides,
-    .block_dimensions .dims-line.dims-line--measuring > .dims-line-scope {
-        transition: none;
-    }
-}
-
-/* ---- The suggestions: one listbox under the line --------------------------
-   The module places it under the line's real bottom (its top, measured) and,
-   at the first two steps, under the field (dims-line-suggest--anchored, its left
-   and width measured); from the third it spans the line. The active option (the
-   field's aria-activedescendant) wears the focus ring inside its box, where the
-   list's own scroll cannot clip it. */
-.block_dimensions .dims-line-suggest {
-    position: absolute;
-    top: calc(100% + 6px);
-    right: 0;
-    left: 0;
-    z-index: 21;
-    display: flex;
-    flex-direction: column;
-    max-height: 22rem;
-    padding: 6px;
-    overflow-y: auto;
-    border: 1px solid var(--block-dimensions-line);
-    border-radius: 0.75rem;
-    background: var(--block-dimensions-surface);
-    box-shadow: 0 8px 24px var(--block-dimensions-shadow);
-}
-
-.block_dimensions .dims-line-suggest.dims-line-suggest--anchored {
-    right: auto;
-}
-
-.block_dimensions .dims-line-suggesthead {
-    padding: 6px 10px 4px;
-    color: var(--block-dimensions-ink-muted);
-    font-size: 0.75rem;
-    font-weight: 600;
-}
-
-.block_dimensions .dims-line-option {
-    display: flex;
-    align-items: center;
-    gap: 10px;
-    min-height: 40px;
-    padding: 6px 10px;
-    border-radius: 0.5rem;
-    color: var(--block-dimensions-ink);
-    font-size: 0.875rem;
-    cursor: pointer;
-}
-
-.block_dimensions .dims-line-option:hover {
-    background: var(--block-dimensions-surface-alt);
-}
-
-.block_dimensions .dims-line-option.dims-line-option--active {
-    background: var(--block-dimensions-surface-alt);
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: -2px;
-}
-
-.block_dimensions .dims-line-optionglyph {
-    display: inline-flex;
-    flex: none;
-    align-items: center;
-    justify-content: center;
-    width: 22px;
-    height: 22px;
-    border-radius: 999px;
-    background: var(--block-dimensions-brand-tint);
-    color: var(--block-dimensions-brand-ink);
-    font-size: 0.7rem;
-}
-
-.block_dimensions .dims-line-optionlabel {
-    flex: 1 1 auto;
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.block_dimensions .dims-line-optiongroup {
-    flex: none;
-    color: var(--block-dimensions-ink-muted);
-    font-size: 0.78rem;
-}
-
-.block_dimensions .dims-line-optioncount {
-    flex: none;
-    min-width: 1.5rem;
-    color: var(--block-dimensions-ink-muted);
-    font-size: 0.75rem;
-    font-weight: 700;
-    font-variant-numeric: tabular-nums;
-    text-align: end;
-}
-
-.block_dimensions .dims-line-mark {
-    padding: 0;
-    background: var(--block-dimensions-warning-tint);
-    color: var(--block-dimensions-warning-ink);
-    font-weight: 600;
-}
-
-/* ---- The row under the line ----------------------------------------------
-   A chip per tag filter in force and "Clear all" from two chips up. It scrolls
-   sideways at full control height, keeping 5px of room for the focus ring and
-   giving it back as a negative margin. */
-.block_dimensions .dims-line-chips {
-    display: flex;
-    flex-wrap: nowrap;
-    align-items: center;
-    gap: 6px 10px;
-    margin: -5px;
-    padding: 5px;
-    overflow-x: auto;
-    scrollbar-width: thin;
-}
-
-.block_dimensions .dims-line-chips > * {
-    flex: none;
-}
-
-.block_dimensions .dims-line-chiplist {
-    display: flex;
-    gap: 6px;
-}
-
-.block_dimensions .dims-line-chip {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    min-height: 36px;
-    padding: 0 0.75rem;
-    border: 1px solid var(--block-dimensions-brand-edge);
-    border-radius: 999px;
-    background: var(--block-dimensions-brand-tint);
-    color: var(--block-dimensions-brand-ink);
-    font-size: 0.8125rem;
-    font-weight: 500;
-    white-space: nowrap;
-    cursor: pointer;
-}
-
-.block_dimensions .dims-line-chip:hover {
-    border-color: var(--block-dimensions-accent);
-}
-
-.block_dimensions .dims-line-chip:focus-visible,
-.block_dimensions .dims-line-clearall:focus-visible {
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.block_dimensions .dims-line-clearall {
-    min-height: 36px;
-    padding: 0 0.25rem;
-    border: 0;
-    background: none;
-    color: var(--block-dimensions-ink);
-    font-size: 0.8125rem;
-    font-weight: 600;
-    text-decoration: none;
-    cursor: pointer;
-}
-
-/* The chips row fades on the side that hides something; the module writes the
-   class of each side as the row scrolls. A mask reads the ALPHA of its image and
-   nothing else, so its opaque stop is the page's ink, which is opaque in both
-   colour modes, and no colour of its own. */
-.block_dimensions .dims-scroll--fade-left {
-    mask-image: linear-gradient(90deg, transparent, var(--block-dimensions-ink) 28px);
-}
-
-.block_dimensions .dims-scroll--fade-right {
-    mask-image: linear-gradient(90deg, var(--block-dimensions-ink) calc(100% - 28px), transparent);
-}
-
-.block_dimensions .dims-scroll--fade-left.dims-scroll--fade-right {
-    mask-image:
-        linear-gradient(
-            90deg,
-            transparent,
-            var(--block-dimensions-ink) 28px,
-            var(--block-dimensions-ink) calc(100% - 28px),
-            transparent
-        );
-}
-
-/* The line's controls under the reader's preferences. Each selector repeats
-   the depth of the rule it resets, so it wins the cascade. */
-@media (prefers-reduced-motion: reduce) {
-    .block_dimensions .dims-line-search .dims-line-input,
-    .block_dimensions .dims-line-iconbtn,
-    .block_dimensions .dims-line-filterstoggle {
-        transition: none;
-    }
-}
-
-@media (prefers-contrast: more) {
-    .block_dimensions .dims-line-search .dims-line-input,
-    .block_dimensions .dims-line-iconbtn,
-    .block_dimensions .dims-line-iconbtn[aria-expanded="true"],
-    .block_dimensions .dims-line-filterstoggle,
-    .block_dimensions .dims-line-filterstoggle[aria-expanded="true"],
-    .block_dimensions .dims-line-chip {
-        border: 2px solid var(--block-dimensions-ink-strong);
+    .block_dimensions .dims-bar-skeleton {
+        animation: block-dimensions-skeleton-pulse 1400ms ease-in-out infinite;
     }
 }
 
 @media print {
-    .block_dimensions .dims-line-toolbar {
+    .block_dimensions .dims-bar {
         display: none;
-    }
-}
-
-/* ============================================
-   CLEAR FILTERS BUTTON - Inline Reset Action
-   ============================================ */
-.block_dimensions .dims-clear-filters-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-    padding: 0.5rem 1rem;
-    border: 1px solid var(--block-dimensions-line);
-    border-radius: 999px;
-    background: transparent;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--block-dimensions-ink-muted);
-    cursor: pointer;
-    white-space: nowrap;
-    transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease;
-    -webkit-user-select: none;
-    user-select: none;
-    flex-shrink: 0;
-}
-
-/* The destructive hover is core's own danger alert: -text-emphasis on
-   -bg-subtle, 10.58:1 light and 6.74:1 dark. The border takes the ink rather
-   than the lighter danger-edge so the boundary keeps its weight. */
-.block_dimensions .dims-clear-filters-btn:hover {
-    color: var(--block-dimensions-danger-ink);
-    border-color: var(--block-dimensions-danger-ink);
-    background: var(--block-dimensions-danger-tint);
-}
-
-.block_dimensions .dims-clear-filters-btn:focus-visible {
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: 2px;
-}
-
-.block_dimensions .dims-clear-filters-btn .fa {
-    font-size: 0.8rem;
-}
-
-/* ============================================
-   FILTER TABS - Horizontal Scrolling Pill Style
-   ============================================ */
-
-/* --- Wrapper: enforces max-width on desktop --- */
-.block_dimensions .block-dimensions-content .dims-filter-tabs-wrapper {
-    display: flex;
-    justify-content: flex-start;
-    max-width: 600px;
-    margin-bottom: 0;
-}
-
-/* --- Platter: rounded pill shell with background --- */
-.block_dimensions .block-dimensions-content .dims-filter-tabs {
-    --dims-tabs-height: 44px;
-    --dims-tabs-inner-height: 36px;
-    --dims-tabs-platter-padding: 4px;
-    --dims-tabs-paddle-icon-opacity-disabled: 0.42;
-    --dims-tabs-scroll-duration: 320ms;
-    --dims-tabs-indicator-duration: 320ms;
-    --dims-tabs-mask-gradient-width: 22px;
-    --dims-tabs-paddle-width: calc(var(--dims-tabs-inner-height) + var(--dims-tabs-platter-padding));
-    --dims-tabs-mask-opaque-width: calc(var(--dims-tabs-paddle-width) - var(--dims-tabs-platter-padding));
-    --dims-tabs-mask-color-left: transparent;
-    --dims-tabs-mask-color-right: transparent;
-    --dims-tabs-indicator-start: var(--dims-tabs-platter-padding);
-    --dims-tabs-indicator-width: 0;
-
-    position: relative;
-    display: inline-flex;
-    width: fit-content;
-    max-width: 100%;
-    height: calc(var(--dims-tabs-height));
-    padding: var(--dims-tabs-platter-padding);
-    /* Colours come straight from the tokens; the --dims-tabs-* variables above
-       are metrics only. amd/src/filter_tabs_nav.js reads the platter padding
-       and scroll duration and writes the indicator start and width. */
-    background: var(--block-dimensions-surface-inset);
-    border-radius: 999px;
-    overflow: hidden;
-    box-sizing: border-box;
-}
-
-/* When left paddle is hidden, unmask the left edge */
-.block_dimensions .dims-filter-tabs:has(.dims-filter-tabs-paddle-left.dims-filter-tabs-paddle-hidden) {
-    --dims-tabs-mask-color-left: black;
-}
-
-/* When right paddle is hidden, unmask the right edge */
-.block_dimensions .dims-filter-tabs:has(.dims-filter-tabs-paddle-right.dims-filter-tabs-paddle-hidden) {
-    --dims-tabs-mask-color-right: black;
-}
-
-/* Disable all transitions when the class is applied (resize, init). The
-   class is repeated so the rule outranks the later same-specificity
-   transitions on the tabs and the paddles. */
-.block_dimensions .dims-filter-tabs.dims-filter-tabs-no-transition.dims-filter-tabs-no-transition,
-.block_dimensions .dims-filter-tabs.dims-filter-tabs-no-transition.dims-filter-tabs-no-transition * {
-    transition: none;
-}
-
-/* --- Mask: clipping layer with edge fade gradients --- */
-.block_dimensions .dims-filter-tabs-mask {
-    position: relative;
-    width: 100%;
-    height: 100%;
-    z-index: 1;
-    overflow-x: hidden;
-    overscroll-behavior: none;
-    -webkit-mask-image:
-        linear-gradient(
-            90deg,
-            var(--dims-tabs-mask-color-left) 0,
-            var(--dims-tabs-mask-color-left) var(--dims-tabs-mask-opaque-width),
-            black calc(var(--dims-tabs-mask-opaque-width) + var(--dims-tabs-mask-gradient-width)),
-            black calc(100% - var(--dims-tabs-mask-opaque-width) - var(--dims-tabs-mask-gradient-width)),
-            var(--dims-tabs-mask-color-right) calc(100% - var(--dims-tabs-mask-opaque-width)),
-            var(--dims-tabs-mask-color-right)
-        );
-    mask-image:
-        linear-gradient(
-            90deg,
-            var(--dims-tabs-mask-color-left) 0,
-            var(--dims-tabs-mask-color-left) var(--dims-tabs-mask-opaque-width),
-            black calc(var(--dims-tabs-mask-opaque-width) + var(--dims-tabs-mask-gradient-width)),
-            black calc(100% - var(--dims-tabs-mask-opaque-width) - var(--dims-tabs-mask-gradient-width)),
-            var(--dims-tabs-mask-color-right) calc(100% - var(--dims-tabs-mask-opaque-width)),
-            var(--dims-tabs-mask-color-right)
-        );
-}
-
-/* When no scroll needed, remove mask and display as normal */
-.block_dimensions .dims-filter-tabs-mask.dims-filter-tabs-mask-noscroll {
-    display: contents;
-    -webkit-mask-image: none;
-    mask-image: none;
-}
-
-/* --- Items: flex row containing all tab buttons --- */
-.block_dimensions .dims-filter-tabs-items {
-    display: flex;
-    align-items: center;
-    width: fit-content;
-    height: 100%;
-    margin: 0;
-    padding: 0;
-    white-space: nowrap;
-    position: relative;
-    z-index: 1;
-}
-
-/* --- Tab button: individual pill item --- */
-/* An unchecked pill rests at full strength and is told from the checked one by
-   the indicator and the accent label. It takes no opacity: an opacity
-   multiplies into the label's colour, and 0.8 would bring ink-muted on the
-   platter from 6.46:1 to 4.07:1 in light, below AA for text this size. The
-   hover steps the label up to ink, as the paddles do. colour_tokens_test
-   measures the label and its count badge against the platter with any
-   opacity applied. */
-.block_dimensions .block-dimensions-content .dims-filter-tab {
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-    padding: 0.5rem 1rem;
-    border: none;
-    background: transparent;
-    border-radius: 999px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--block-dimensions-ink-muted);
-    cursor: pointer;
-    white-space: nowrap;
-    position: relative;
-    z-index: 2;
-    transition: color 120ms ease-out;
-    -webkit-user-select: none;
-    user-select: none;
-}
-
-/* :not(.active) keeps the checked label on its accent whatever the source
-   order. ink on the platter is 13.66:1 in light and 8.84:1 in dark. */
-.block_dimensions .block-dimensions-content .dims-filter-tab:not(.active):hover {
-    color: var(--block-dimensions-ink);
-}
-
-/* Negative offset: the platter is overflow: hidden and would clip an outset
-   ring. See FOCUS STATES. */
-.block_dimensions .block-dimensions-content .dims-filter-tab:focus-visible {
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: -2px;
-}
-
-/* The active label sits on the indicator pill, which paints surface: accent on
-   surface is 5.36:1 light and 6.33:1 dark. accent on the platter itself would
-   be 4.495:1 in dark, below AA - which is why the pill is what carries it. */
-.block_dimensions .block-dimensions-content .dims-filter-tab.active {
-    background: transparent;
-    color: var(--block-dimensions-accent);
-    cursor: default;
-}
-
-/* --- Indicator: animated pill background following active tab --- */
-.block_dimensions .dims-filter-tabs-indicator {
-    position: absolute;
-    top: var(--dims-tabs-platter-padding);
-    left: var(--dims-tabs-indicator-start);
-    bottom: var(--dims-tabs-platter-padding);
-    width: var(--dims-tabs-indicator-width);
-    height: calc(100% - var(--dims-tabs-platter-padding) * 2);
-    border-radius: 999px;
-    background-color: var(--block-dimensions-surface);
-    box-shadow: 0 1px 3px var(--block-dimensions-shadow);
-    pointer-events: none;
-    z-index: 0;
-    transition:
-        left var(--dims-tabs-indicator-duration) ease-out,
-        width var(--dims-tabs-indicator-duration) ease-out;
-}
-
-/* --- Paddles: left/right arrow buttons --- */
-.block_dimensions .dims-filter-tabs-paddles {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    pointer-events: none;
-    z-index: 3;
-}
-
-.block_dimensions .dims-filter-tabs-paddle {
-    position: absolute;
-    top: var(--dims-tabs-platter-padding);
-    bottom: var(--dims-tabs-platter-padding);
-    width: var(--dims-tabs-paddle-width);
-    min-height: var(--dims-tabs-inner-height);
-    z-index: 3;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border: none;
-    background: transparent;
-    color: var(--block-dimensions-ink-muted);
-    cursor: pointer;
-    pointer-events: auto;
-    padding: 0;
-    transition:
-        color 100ms ease-in-out,
-        opacity 100ms ease-out 100ms,
-        visibility 100ms step-start 100ms;
-}
-
-.block_dimensions .dims-filter-tabs-paddle:hover {
-    color: var(--block-dimensions-ink);
-}
-
-.block_dimensions .dims-filter-tabs-paddle svg {
-    pointer-events: none;
-    width: 8px;
-    height: 14px;
-}
-
-.block_dimensions .dims-filter-tabs-paddle-left {
-    left: 0;
-}
-
-.block_dimensions .dims-filter-tabs-paddle-right {
-    right: 0;
-}
-
-.block_dimensions .dims-filter-tabs-paddle.dims-filter-tabs-paddle-hidden {
-    opacity: 0;
-    visibility: hidden;
-    pointer-events: none;
-    transition:
-        opacity 100ms ease-out 200ms,
-        visibility 100ms step-end 200ms;
-}
-
-.block_dimensions .dims-filter-tabs-paddle:disabled:not(.dims-filter-tabs-paddle-hidden) svg {
-    opacity: var(--dims-tabs-paddle-icon-opacity-disabled, 0.42);
-}
-
-/* ============================================
-   FILTER DROPDOWN - Modern Select Style
-   ============================================ */
-.block_dimensions .dims-filter-dropdown-wrapper {
-    display: inline-flex;
-    align-items: center;
-}
-
-.block_dimensions .dims-filter-select {
-    appearance: none;
-    -webkit-appearance: none;
-    -moz-appearance: none;
-    padding: 0.5rem 2rem 0.5rem 1rem;
-    border: 1px solid var(--block-dimensions-line);
-    border-radius: 999px;
-    background-color: var(--block-dimensions-surface-inset);
-    /* Two 4px triangles meeting edge to edge draw the drop-down glyph.
-       currentcolor makes it follow the control's own text colour, so the
-       dark skin needs no second image. */
-    background-image:
-        linear-gradient(45deg, transparent 50%, currentcolor 50%),
-        linear-gradient(135deg, currentcolor 50%, transparent 50%);
-    background-repeat: no-repeat;
-    background-position: right 1rem center, right 0.75rem center;
-    background-size: 4px 4px;
-    font-size: 0.875rem;
-    font-weight: 500;
-    color: var(--block-dimensions-ink-muted);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    min-width: 120px;
-}
-
-/* The hover is one neutral rung past the rest state in both modes: the fill
-   takes the hairline value (#dee2e6 light, #495057 dark) and the border moves
-   up to ink-muted so it stays distinguishable from that fill. */
-.block_dimensions .dims-filter-select:hover {
-    background-color: var(--block-dimensions-line);
-    border-color: var(--block-dimensions-ink-muted);
-}
-
-.block_dimensions .dims-filter-select:focus {
-    outline: 2px solid var(--block-dimensions-focus-ring);
-    outline-offset: 2px;
-    border-color: var(--block-dimensions-accent);
-}
-
-/* ============================================
-   FILTER - High Contrast
-   ============================================
-   The tab selectors repeat the depth of the base tab rule, whose
-   border: none would otherwise win on specificity and leave the active
-   tab's border-color on a border that is not drawn. Every override in the
-   preference blocks of this file follows that rule; card_layout_test pins
-   it. */
-@media (prefers-contrast: more) {
-    .block_dimensions .block-dimensions-content .dims-filter-tab {
-        border: 2px solid transparent;
-    }
-
-    .block_dimensions .block-dimensions-content .dims-filter-tab.active {
-        border-color: var(--block-dimensions-focus-ring);
-    }
-
-    .block_dimensions .dims-filter-tabs-indicator {
-        outline: 2px solid var(--block-dimensions-focus-ring);
-        outline-offset: -2px;
-    }
-
-    /* ink-strong, not #000: the select sits on the page in both modes and
-       #000 disappears into the dark one. */
-    .block_dimensions .dims-filter-select {
-        border: 2px solid var(--block-dimensions-ink-strong);
-    }
-
-    .block_dimensions .dims-clear-filters-btn {
-        border: 2px solid currentColor;
-    }
-}
-
-/* ============================================
-   FILTER - Forced colours (Windows High Contrast Mode)
-   ============================================
-   Under forced-colors: active the browser replaces every background colour,
-   so the sliding indicator behind the selected tab and the filled background
-   of the active favourite / show-all pill flatten to the same Canvas as their
-   neighbours, and the selected filter no longer looks selected (WCAG 1.4.1).
-   Assistive technology is unaffected: every pill is a role="radio" with
-   aria-checked, kept in sync by amd/src/filters.js.
-
-   An outline survives forced colours, where a background is overwritten and a
-   box-shadow is not drawn. The offset is negative for the same reason as the
-   tab's focus ring (overflow: hidden platter). The browser overrides the
-   declared colour in this mode; the token keeps the rule consistent with
-   every other outline in the file. */
-@media (forced-colors: active) {
-
-    .block_dimensions .dims-filter-tabs-indicator,
-    .block_dimensions .dims-filter-tab.active {
-        outline: 2px solid var(--block-dimensions-focus-ring);
-        outline-offset: -2px;
-    }
-}
-
-/* ============================================
-   FILTER - Reduced Motion
-   ============================================
-   Each selector is at least as specific as the base rule it resets: the tab
-   rule is written under .block-dimensions-content, and a hidden paddle
-   carries a transition of its own. */
-@media (prefers-reduced-motion: reduce) {
-
-    .block_dimensions .block-dimensions-content .dims-filter-tab,
-    .block_dimensions .dims-filter-select {
-        transition: none;
-    }
-
-    .block_dimensions .dims-filter-tabs-indicator {
-        transition: none;
-    }
-
-    .block_dimensions .dims-filter-tabs-paddle,
-    .block_dimensions .dims-filter-tabs-paddle.dims-filter-tabs-paddle-hidden {
-        transition: none;
-    }
-
-    .block_dimensions .dims-clear-filters-btn {
-        transition: none;
     }
 }
 
@@ -2447,44 +1341,6 @@ body[data-bs-theme="dark"],
     .block_dimensions .dims-fav-btn {
         display: none;
     }
-}
-
-/* ============================================
-   FILTER COUNT BADGE - N inside pills
-   ============================================ */
-/* surface, not surface-inset: the badge sits on the surface-inset platter, and
-   a matching fill would give it no shape. The fill is still only 1.19:1 on the
-   platter in light and 1.41:1 in dark, so, as on a checked pill, the badge's
-   edge is a border in its own ink. ink-muted clears 3:1 against the platter
-   in light, in dark and on 4.5: 5.38:1 at the lowest as drawn over the
-   badge's own fill. The number, ink-muted on surface, is 7.10:1 in light.
-   card_layout_test and colour_tokens_test pin this border as they pin the
-   checked one. */
-.block_dimensions .dims-filter-count {
-    font-weight: 600;
-    margin-left: 0.15rem;
-    border: 1px solid var(--block-dimensions-ink-muted);
-    background: var(--block-dimensions-surface);
-    color: var(--block-dimensions-ink-muted);
-    border-radius: 999px;
-    padding: 0 5px;
-    font-size: 0.75rem;
-}
-
-/* A checked pill's badge. Keyed on the checked tab rather than on a pill type,
-   because every checked pill without a fill of its own (status, show all) sits
-   on the indicator, which paints surface: a badge keeping its surface rest
-   fill there has no shape. brand-ink on brand-tint is core's primary alert
-   pairing. The tint alone is only 1.33:1 on the indicator in light and 1.13:1
-   in dark, so the badge's edge is a border in its own ink, 14.41:1 and 6.33:1
-   there; brand-edge, core's border for the pairing, reaches 1.83:1 and 1.55:1.
-   On the favourites pill's brand-fill the tint alone is 4.04:1 and 3.42:1.
-   card_layout_test pins the fill and the border for every pill filters.js
-   draws, and colour_tokens_test the border's contrast. */
-.block_dimensions .dims-filter-tab.active .dims-filter-count {
-    border: 1px solid var(--block-dimensions-brand-ink);
-    background: var(--block-dimensions-brand-tint);
-    color: var(--block-dimensions-brand-ink);
 }
 
 /* ============================================
@@ -2831,17 +1687,1018 @@ body[data-bs-theme="dark"],
     }
 }
 
-/* ============================================
-   LINK BUTTONS - No Underline, the Ink Changes
-   ============================================ */
-/* An action drawn as a link that stands on its own carries no underline, at rest or hovered, in either colour
-   mode; the pointer changes its ink and the focus ring marks the keyboard (fleet Design System D175, D176). A link
-   inside running text keeps core's underline. The block draws one such control, the chips row's "Clear all": the
-   ink at rest (its own rule above), the brand's ink under the pointer. It is a plain button, not a .btn-link, so
-   neither core's dark-mode underline of a region's links nor Bootstrap's .btn-link:hover reaches it; only this
-   sheet could underline it. tests/local/link_buttons_css_test.php fails on a .btn-link the block starts to draw,
-   which would need the weights of action-button.md, "Link button". */
-.block_dimensions .dims-line-clearall:hover {
-    color: var(--block-dimensions-brand-ink);
-    text-decoration: none;
+/* mdl kit: start. Generated copy of local_dimensionskit: change it there, never here. */
+
+/* The tokens, on the bar, on every layer that can leave it, and on the -root class for a part drawn outside a bar.
+   Each reads the family's name, then Bootstrap's, then a literal, and no rule below holds a colour of its own. */
+.block-dimensions-kit-bar,
+.block-dimensions-kit-menu,
+.block-dimensions-kit-fpanel,
+.block-dimensions-kit-root {
+    --block-dimensions-kit-surface: var(--dimensions-surface, var(--bs-body-bg, #fff));
+    --block-dimensions-kit-surface-alt: var(--dimensions-surface-alt, var(--bs-tertiary-bg, #f8f9fa));
+    --block-dimensions-kit-surface-inset: var(--dimensions-surface-inset, var(--bs-secondary-bg, #e9ecef));
+    --block-dimensions-kit-line: var(--dimensions-line, var(--bs-border-color, #dee2e6));
+    --block-dimensions-kit-control-line: var(--dimensions-control-line, var(--bs-gray-500, #8f959e));
+    --block-dimensions-kit-ink: var(--dimensions-ink, var(--bs-body-color, #1d2125));
+    --block-dimensions-kit-ink-muted: var(--dimensions-ink-muted, var(--bs-secondary-color, rgba(29, 33, 37, .75)));
+    --block-dimensions-kit-ink-faint: var(--dimensions-ink-faint, var(--bs-tertiary-color, rgba(29, 33, 37, .5)));
+    --block-dimensions-kit-brand-fill: var(--dimensions-brand-fill, var(--bs-primary, #0f6cbf));
+    --block-dimensions-kit-on-brand-fill: var(--dimensions-on-brand-fill, #fff);
+    --block-dimensions-kit-brand-ink: var(--dimensions-brand-ink, var(--bs-primary-text-emphasis, #062b4c));
+    --block-dimensions-kit-brand-tint: var(--dimensions-brand-tint, var(--bs-primary-bg-subtle, #cfe2f2));
+    --block-dimensions-kit-brand-edge: var(--dimensions-brand-edge, var(--bs-primary-border-subtle, #9fc4e5));
+    --block-dimensions-kit-favourite: var(--dimensions-favourite, #e8590c);
+    --block-dimensions-kit-danger-ink: var(--dimensions-danger-ink, var(--bs-danger-text-emphasis, #51140d));
+    --block-dimensions-kit-danger-tint: var(--dimensions-danger-tint, var(--bs-danger-bg-subtle, #f4d6d2));
+    --block-dimensions-kit-hover:
+        var(
+            --dimensions-hover,
+            color-mix(in srgb, var(--block-dimensions-kit-brand-tint) 55%, var(--block-dimensions-kit-surface))
+        );
+    --block-dimensions-kit-pressed:
+        var(
+            --dimensions-pressed,
+            color-mix(in srgb, var(--block-dimensions-kit-brand-tint) 85%, var(--block-dimensions-kit-surface))
+        );
+    --block-dimensions-kit-focus-ring: var(--dimensions-focus-ring, var(--bs-emphasis-color, #000));
+    --block-dimensions-kit-focus-width: var(--dimensions-focus-width, 2px);
+    --block-dimensions-kit-radius-xs: var(--dimensions-radius-xs, 4px);
+    --block-dimensions-kit-radius-sm: var(--dimensions-radius-sm, 6px);
+    --block-dimensions-kit-radius-md: var(--dimensions-radius-md, 8px);
+    --block-dimensions-kit-radius-lg: var(--dimensions-radius-lg, 12px);
+    --block-dimensions-kit-radius-xl: var(--dimensions-radius-xl, 16px);
+    --block-dimensions-kit-elevation-sm:
+        var(
+            --dimensions-elevation-sm,
+            0 1px 2px rgba(7, 0, 147, .08),
+            0 1px 3px rgba(7, 0, 147, .06)
+        );
+    --block-dimensions-kit-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(7, 0, 147, .1));
+    --block-dimensions-kit-shadow: var(--dimensions-shadow, rgba(0, 0, 0, .1));
+    --block-dimensions-kit-motion-fast: var(--dimensions-motion-fast, 150ms);
+    --block-dimensions-kit-motion-base: var(--dimensions-motion-base, 250ms);
+    --block-dimensions-kit-motion-ease: var(--dimensions-motion-ease, cubic-bezier(.4, 0, .2, 1));
+    --block-dimensions-kit-bar-inner: 2rem;
 }
+
+/* The dark mode's shadows, the only values of the kit's own that it must undo. */
+[data-bs-theme="dark"] .block-dimensions-kit-bar,
+[data-bs-theme="dark"] .block-dimensions-kit-menu,
+[data-bs-theme="dark"] .block-dimensions-kit-fpanel,
+[data-bs-theme="dark"] .block-dimensions-kit-root {
+    --block-dimensions-kit-elevation-sm: var(--dimensions-elevation-sm, 0 1px 2px rgba(0, 0, 0, .5));
+    --block-dimensions-kit-elevation-md: var(--dimensions-elevation-md, 0 4px 12px rgba(0, 0, 0, .55));
+    --block-dimensions-kit-shadow: var(--dimensions-shadow, rgba(0, 0, 0, .5));
+}
+
+@media (pointer: coarse) {
+    .block-dimensions-kit-bar,
+    .block-dimensions-kit-menu,
+    .block-dimensions-kit-fpanel,
+    .block-dimensions-kit-root {
+        --block-dimensions-kit-bar-inner: 2.25rem;
+    }
+}
+
+/* An icon as core's renderer wrote it, at the size of the control it is in. The outer element's font size is the
+   icon's size, so a control changes one property and an image icon follows it too. */
+.block-dimensions-kit-icon {
+    display: inline-flex;
+    flex: none;
+    font-size: 1rem;
+    line-height: 1;
+}
+
+.block-dimensions-kit-icon .icon {
+    font-size: 1em;
+    height: 1em;
+    margin: 0;
+    padding: 0;
+    width: 1em;
+}
+
+/* The bar. */
+.block-dimensions-kit-bar {
+    align-items: center;
+    color: var(--block-dimensions-kit-ink);
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    position: relative;
+}
+
+.block-dimensions-kit-bar-spacer {
+    flex: 1 1 0;
+}
+
+/* The row of controls is the panel's anchor, so the panel hangs under it and never under the chips. */
+.block-dimensions-kit-bar-controls {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.5rem;
+    justify-content: flex-end;
+    position: relative;
+}
+
+.block-dimensions-kit-bar-cluster {
+    align-items: center;
+    background: var(--block-dimensions-kit-surface-inset);
+    border-radius: var(--block-dimensions-kit-radius-lg);
+    color: var(--block-dimensions-kit-ink-muted);
+    display: inline-flex;
+    min-height: calc(var(--block-dimensions-kit-bar-inner) + 0.5rem);
+}
+
+.block-dimensions-kit-bar-count {
+    color: var(--block-dimensions-kit-ink-muted);
+    font-size: 0.875rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+    padding-block: 0;
+    padding-inline: 0.75rem 0.5rem;
+    white-space: nowrap;
+}
+
+.block-dimensions-kit-bar-count:empty {
+    padding: 0;
+}
+
+.block-dimensions-kit-capsule {
+    align-items: center;
+    background: var(--block-dimensions-kit-surface);
+    border: 1px solid var(--block-dimensions-kit-line);
+    border-radius: var(--block-dimensions-kit-radius-lg);
+    box-shadow: var(--block-dimensions-kit-elevation-sm);
+    color: var(--block-dimensions-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    position: relative;
+}
+
+/* A button and the menu that hangs under it, at its end. */
+.block-dimensions-kit-anchor {
+    display: inline-flex;
+    position: relative;
+}
+
+/* The focus ring of every control the kit draws. */
+.block-dimensions-kit-iconbtn:focus-visible,
+.block-dimensions-kit-seg-cell:focus-visible,
+.block-dimensions-kit-eraser:focus-visible,
+.block-dimensions-kit-chip:focus-visible,
+.block-dimensions-kit-clearall:focus-visible,
+.block-dimensions-kit-fpanel-opt:focus-visible,
+.block-dimensions-kit-search-field:focus-within {
+    outline: var(--block-dimensions-kit-focus-width) solid var(--block-dimensions-kit-focus-ring);
+    outline-offset: 2px;
+}
+
+/* Inwards where the items touch each other, or their container clips. */
+.block-dimensions-kit-menu .block-dimensions-kit-menu-item:focus-visible,
+.block-dimensions-kit-fpanel-row:focus-visible {
+    outline: var(--block-dimensions-kit-focus-width) solid var(--block-dimensions-kit-focus-ring);
+    outline-offset: -2px;
+}
+
+/* Icon button. */
+.block-dimensions-kit-iconbtn {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--block-dimensions-kit-radius-md);
+    color: var(--block-dimensions-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    height: var(--block-dimensions-kit-bar-inner);
+    justify-content: center;
+    min-width: var(--block-dimensions-kit-bar-inner);
+    padding: 0 0.375rem;
+    position: relative;
+}
+
+.block-dimensions-kit-iconbtn:hover {
+    background: var(--block-dimensions-kit-surface-alt);
+    color: var(--block-dimensions-kit-ink);
+}
+
+.block-dimensions-kit-iconbtn[aria-pressed="true"],
+.block-dimensions-kit-iconbtn[aria-expanded="true"] {
+    background: var(--block-dimensions-kit-brand-tint);
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+/* The star is the only toggle of the capsule. */
+.block-dimensions-kit-iconbtn[aria-pressed="true"] > .block-dimensions-kit-icon {
+    color: var(--block-dimensions-kit-favourite);
+}
+
+.block-dimensions-kit-chevron {
+    font-size: 0.75rem;
+}
+
+/* Counters. */
+.block-dimensions-kit-counter {
+    color: var(--block-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.block-dimensions-kit-badge {
+    background: var(--block-dimensions-kit-brand-fill);
+    border-radius: 50rem;
+    color: var(--block-dimensions-kit-on-brand-fill);
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+    font-weight: 700;
+    height: 1rem;
+    inset-inline-end: -0.25rem;
+    line-height: 1rem;
+    min-width: 1rem;
+    padding: 0 0.25rem;
+    position: absolute;
+    text-align: center;
+    top: -0.25rem;
+}
+
+.block-dimensions-kit-badge[hidden] {
+    display: none;
+}
+
+/* Tooltip: the balloon over its host with the arrow between them. Never while the host's own layer is open. */
+[data-block-dimensions-kit-tip]::after,
+[data-block-dimensions-kit-tip]::before {
+    inset-inline-start: 50%;
+    opacity: 0;
+    pointer-events: none;
+    position: absolute;
+    transform: translateX(-50%);
+}
+
+[data-block-dimensions-kit-tip]::after {
+    background: var(--block-dimensions-kit-ink);
+    border-radius: var(--block-dimensions-kit-radius-sm);
+    bottom: calc(100% + 0.5rem);
+    box-shadow: 0 0.5rem 1rem var(--block-dimensions-kit-shadow);
+    color: var(--block-dimensions-kit-surface);
+    content: attr(data-block-dimensions-kit-tip);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.35;
+    max-width: 16.25rem;
+    padding: 0.35rem 0.55rem;
+    text-align: center;
+    white-space: normal;
+    width: max-content;
+    z-index: 20;
+}
+
+[data-block-dimensions-kit-tip]::before {
+    border: 5px solid transparent;
+    border-top-color: var(--block-dimensions-kit-ink);
+    bottom: calc(100% - 0.125rem);
+    content: "";
+    z-index: 21;
+}
+
+/* A transform does not follow the direction, so the half step back needs its own. */
+.dir-rtl [data-block-dimensions-kit-tip]::after,
+.dir-rtl [data-block-dimensions-kit-tip]::before {
+    transform: translateX(50%);
+}
+
+/* The search ends the bar: its balloons end where their host does, and stay over the bar. */
+.block-dimensions-kit-search [data-block-dimensions-kit-tip]::after,
+.dir-rtl .block-dimensions-kit-search [data-block-dimensions-kit-tip]::after {
+    inset-inline: auto 0;
+    transform: none;
+}
+
+[data-block-dimensions-kit-tip]:not([aria-expanded="true"]):hover::after,
+[data-block-dimensions-kit-tip]:not([aria-expanded="true"]):hover::before,
+[data-block-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::after,
+[data-block-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::before {
+    opacity: 1;
+}
+
+/* One balloon at a time: under the pointer, the focused neighbour's goes. */
+.block-dimensions-kit-capsule:hover [data-block-dimensions-kit-tip]:not([aria-expanded="true"]):not(:hover)::after,
+.block-dimensions-kit-capsule:hover [data-block-dimensions-kit-tip]:not([aria-expanded="true"]):not(:hover)::before {
+    opacity: 0;
+}
+
+/* Segmented control. */
+.block-dimensions-kit-seg {
+    background: var(--block-dimensions-kit-surface-inset);
+    border: 1px solid transparent;
+    border-radius: var(--block-dimensions-kit-radius-lg);
+    color: var(--block-dimensions-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.125rem;
+    padding: 0.1875rem;
+    position: relative;
+}
+
+.block-dimensions-kit-seg-cell {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--block-dimensions-kit-radius-md);
+    color: var(--block-dimensions-kit-ink-muted);
+    display: inline-flex;
+    font-size: 0.875rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    min-height: var(--block-dimensions-kit-bar-inner);
+    padding: 0 0.75rem;
+    position: relative;
+}
+
+.block-dimensions-kit-seg-cell[aria-checked="true"] {
+    background: var(--block-dimensions-kit-surface);
+    box-shadow: var(--block-dimensions-kit-elevation-sm);
+    color: var(--block-dimensions-kit-ink);
+    font-weight: 600;
+}
+
+.block-dimensions-kit-seg-thumb {
+    background: var(--block-dimensions-kit-surface);
+    border-radius: var(--block-dimensions-kit-radius-md);
+    box-shadow: var(--block-dimensions-kit-elevation-sm);
+    color: var(--block-dimensions-kit-ink);
+    inset-inline-start: 0;
+    position: absolute;
+    top: 0;
+}
+
+.block-dimensions-kit-seg--thumb .block-dimensions-kit-seg-cell[aria-checked="true"] {
+    background: transparent;
+    box-shadow: none;
+    color: var(--block-dimensions-kit-ink);
+}
+
+/* The search in place. */
+.block-dimensions-kit-search-field {
+    align-items: center;
+    background: var(--block-dimensions-kit-surface-inset);
+    border-radius: var(--block-dimensions-kit-radius-md);
+    color: var(--block-dimensions-kit-ink-muted);
+    display: inline-flex;
+    gap: 0.375rem;
+    height: var(--block-dimensions-kit-bar-inner);
+    padding: 0 0.5rem;
+}
+
+.block-dimensions-kit-search-field .block-dimensions-kit-search-input {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    color: var(--block-dimensions-kit-ink);
+    font-size: 0.875rem;
+    min-width: 60px;
+    outline: none;
+    padding: 0;
+    width: 190px;
+}
+
+/* iOS zooms the page into a field whose text is under 16px, and leaves it zoomed. */
+@media (pointer: coarse) {
+    .block-dimensions-kit-search-field .block-dimensions-kit-search-input,
+    .block-dimensions-kit-fpanel-find .form-control,
+    .block-dimensions-kit-fpanel-find .form-select {
+        font-size: 1rem;
+    }
+}
+
+/* The eraser is the one control that clears. */
+.block-dimensions-kit-search-input::-webkit-search-cancel-button {
+    display: none;
+}
+
+.block-dimensions-kit-eraser {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--block-dimensions-kit-radius-xs);
+    color: var(--block-dimensions-kit-ink-muted);
+    display: inline-flex;
+    flex: none;
+    height: 1.5rem;
+    justify-content: center;
+    margin-inline-end: -0.25rem;
+    padding: 0;
+    position: relative;
+    width: 1.5rem;
+}
+
+.block-dimensions-kit-eraser:hover {
+    background: var(--block-dimensions-kit-surface-alt);
+    color: var(--block-dimensions-kit-ink);
+}
+
+.block-dimensions-kit-spin {
+    border: 2px solid var(--block-dimensions-kit-line);
+    border-radius: 50%;
+    border-top-color: var(--block-dimensions-kit-brand-fill);
+    flex: none;
+    height: 1rem;
+    width: 1rem;
+}
+
+/* The suggestions: the menu's measures under the field, at the bar's end. The focus stays in the field, so the active
+   option wears the ring. */
+.block-dimensions-kit-suggest {
+    background: var(--block-dimensions-kit-surface);
+    border: 1px solid var(--block-dimensions-kit-line);
+    border-radius: var(--block-dimensions-kit-radius-md);
+    box-shadow: var(--block-dimensions-kit-elevation-md);
+    color: var(--block-dimensions-kit-ink);
+    inset-inline-end: 0;
+    max-height: 22rem;
+    min-width: 100%;
+    overflow-y: auto;
+    padding: 0.25rem;
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    width: 20rem;
+    z-index: 21;
+}
+
+.block-dimensions-kit-suggest-option {
+    align-items: center;
+    border-radius: var(--block-dimensions-kit-radius-xs);
+    color: var(--block-dimensions-kit-ink);
+    cursor: pointer;
+    display: flex;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+}
+
+.block-dimensions-kit-suggest-option:hover,
+.block-dimensions-kit-suggest-option[aria-selected="true"] {
+    background: var(--block-dimensions-kit-hover);
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+.block-dimensions-kit-suggest-option[aria-selected="true"] {
+    outline: var(--block-dimensions-kit-focus-width) solid var(--block-dimensions-kit-focus-ring);
+    outline-offset: -2px;
+}
+
+.block-dimensions-kit-suggest-label {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.block-dimensions-kit-suggest-group,
+.block-dimensions-kit-suggest-count {
+    color: var(--block-dimensions-kit-ink-muted);
+    flex: none;
+    font-size: 0.75rem;
+}
+
+.block-dimensions-kit-suggest-group {
+    max-width: 40%;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.block-dimensions-kit-suggest-count {
+    font-variant-numeric: tabular-nums;
+    font-weight: 600;
+}
+
+.block-dimensions-kit-suggest-mark {
+    background: var(--block-dimensions-kit-brand-tint);
+    color: var(--block-dimensions-kit-brand-ink);
+    font-weight: 600;
+    padding: 0;
+}
+
+/* Chips. */
+.block-dimensions-kit-chips {
+    align-items: center;
+    display: flex;
+    flex: 1 0 100%;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    min-width: 0;
+}
+
+.block-dimensions-kit-chips[hidden] {
+    display: none;
+}
+
+.block-dimensions-kit-chip {
+    align-items: center;
+    background: var(--block-dimensions-kit-brand-tint);
+    border: 1px solid var(--block-dimensions-kit-brand-edge);
+    border-radius: var(--block-dimensions-kit-radius-sm);
+    color: var(--block-dimensions-kit-brand-ink);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    height: 1.75rem;
+    max-width: 100%;
+    padding-block: 0;
+    padding-inline: 0.5rem 0.375rem;
+}
+
+.block-dimensions-kit-chip-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.block-dimensions-kit-chip .block-dimensions-kit-icon {
+    font-size: 0.75rem;
+}
+
+.block-dimensions-kit-clearall {
+    background: none;
+    border: 0;
+    color: var(--block-dimensions-kit-ink);
+    font-size: 0.8125rem;
+    font-weight: 600;
+    padding: 0 0.25rem;
+}
+
+.block-dimensions-kit-clearall:hover {
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+/* The layers: a menu under its button, the panel under the row of controls, each at that box's end. */
+.block-dimensions-kit-menu,
+.block-dimensions-kit-fpanel {
+    background: var(--block-dimensions-kit-surface);
+    border: 1px solid var(--block-dimensions-kit-line);
+    box-shadow: var(--block-dimensions-kit-elevation-md);
+    color: var(--block-dimensions-kit-ink);
+    inset-inline-end: 0;
+    max-height: 70vh;
+    position: absolute;
+    top: calc(100% + 0.375rem);
+    z-index: 20;
+}
+
+.block-dimensions-kit-menu[hidden],
+.block-dimensions-kit-fpanel[hidden] {
+    display: none;
+}
+
+/* Menu. */
+.block-dimensions-kit-menu {
+    border-radius: var(--block-dimensions-kit-radius-md);
+    max-width: 24rem;
+    min-width: 13.75rem;
+    overflow-y: auto;
+    padding: 0.25rem;
+    width: max-content;
+}
+
+.block-dimensions-kit-menu-head {
+    color: var(--block-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0.375rem 0.5rem 0.125rem;
+}
+
+.block-dimensions-kit-menu-sep {
+    border-top: 1px solid var(--block-dimensions-kit-line);
+    margin: 0.25rem 0;
+}
+
+.block-dimensions-kit-menu .block-dimensions-kit-menu-item {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--block-dimensions-kit-radius-xs);
+    color: var(--block-dimensions-kit-ink);
+    display: flex;
+    font-size: 0.875rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0.25rem 0.5rem;
+    text-align: start;
+    text-decoration: none;
+    white-space: normal;
+    width: 100%;
+}
+
+.block-dimensions-kit-menu .block-dimensions-kit-menu-item[aria-checked="true"] {
+    font-weight: 600;
+}
+
+.block-dimensions-kit-menu-item > .block-dimensions-kit-icon:first-child {
+    color: var(--block-dimensions-kit-ink-muted);
+}
+
+.block-dimensions-kit-menu .block-dimensions-kit-menu-item:hover {
+    background: var(--block-dimensions-kit-hover);
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+.block-dimensions-kit-menu-item:hover > .block-dimensions-kit-icon:first-child {
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+.block-dimensions-kit-menu .block-dimensions-kit-menu-item:active {
+    background: var(--block-dimensions-kit-pressed);
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+.block-dimensions-kit-menu .block-dimensions-kit-menu-item--danger,
+.block-dimensions-kit-menu-item--danger > .block-dimensions-kit-icon:first-child,
+.block-dimensions-kit-menu-item--danger:hover > .block-dimensions-kit-icon:first-child {
+    color: var(--block-dimensions-kit-danger-ink);
+}
+
+.block-dimensions-kit-menu .block-dimensions-kit-menu-item--danger:hover {
+    background: var(--block-dimensions-kit-danger-tint);
+    color: var(--block-dimensions-kit-danger-ink);
+}
+
+.block-dimensions-kit-menu .block-dimensions-kit-menu-item[aria-disabled="true"],
+.block-dimensions-kit-menu-item[aria-disabled="true"] > .block-dimensions-kit-icon:first-child {
+    background: transparent;
+    color: var(--block-dimensions-kit-ink-faint);
+    cursor: default;
+}
+
+.block-dimensions-kit-menu-label,
+.block-dimensions-kit-fpanel-row > .block-dimensions-kit-fpanel-label {
+    flex: 1 1 auto;
+    min-width: 0;
+}
+
+.block-dimensions-kit-menu-hint {
+    color: var(--block-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 400;
+}
+
+.block-dimensions-kit-menu-hint--new {
+    color: var(--block-dimensions-kit-brand-ink);
+    font-weight: 600;
+}
+
+.block-dimensions-kit-tick {
+    color: var(--block-dimensions-kit-brand-ink);
+    visibility: hidden;
+}
+
+[aria-checked="true"] > .block-dimensions-kit-tick {
+    visibility: visible;
+}
+
+/* The check box of a choice, in a menu or a searched list. */
+.block-dimensions-kit-box {
+    align-items: center;
+    border: 1px solid var(--block-dimensions-kit-control-line);
+    border-radius: var(--block-dimensions-kit-radius-xs);
+    display: inline-flex;
+    flex: none;
+    height: 1rem;
+    justify-content: center;
+    width: 1rem;
+}
+
+.block-dimensions-kit-box > .block-dimensions-kit-icon {
+    font-size: 0.75rem;
+    opacity: 0;
+}
+
+[aria-checked="true"] > .block-dimensions-kit-box,
+[aria-pressed="true"] > .block-dimensions-kit-box {
+    background: var(--block-dimensions-kit-brand-fill);
+    border-color: var(--block-dimensions-kit-brand-fill);
+    color: var(--block-dimensions-kit-on-brand-fill);
+}
+
+[aria-checked="true"] > .block-dimensions-kit-box > .block-dimensions-kit-icon,
+[aria-pressed="true"] > .block-dimensions-kit-box > .block-dimensions-kit-icon {
+    opacity: 1;
+}
+
+/* Filter panel: the groups scroll, the foot stays in view. */
+.block-dimensions-kit-fpanel {
+    border-radius: var(--block-dimensions-kit-radius-lg);
+    display: flex;
+    flex-direction: column;
+    min-width: 18.75rem;
+    outline: none;
+    width: 24rem;
+}
+
+.block-dimensions-kit-fpanel-body {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    padding: 0.75rem;
+}
+
+.block-dimensions-kit-fpanel-group {
+    margin-bottom: 0.75rem;
+}
+
+.block-dimensions-kit-fpanel-head {
+    color: var(--block-dimensions-kit-ink-muted);
+    font-size: 0.75rem;
+    font-weight: 600;
+    padding: 0 0 0.375rem;
+}
+
+.block-dimensions-kit-fpanel-opts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.block-dimensions-kit-fpanel-opt {
+    align-items: center;
+    background: var(--block-dimensions-kit-surface);
+    border: 1px solid var(--block-dimensions-kit-control-line);
+    border-radius: var(--block-dimensions-kit-radius-sm);
+    color: var(--block-dimensions-kit-ink);
+    display: inline-flex;
+    font-size: 0.8125rem;
+    font-weight: 500;
+    gap: 0.375rem;
+    line-height: 1.25;
+    min-height: 1.75rem;
+    padding: 0.125rem 0.5rem;
+    text-align: start;
+}
+
+.block-dimensions-kit-fpanel-opt[aria-checked="true"],
+.block-dimensions-kit-fpanel-opt[aria-pressed="true"] {
+    background: var(--block-dimensions-kit-brand-tint);
+    border-color: var(--block-dimensions-kit-brand-edge);
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+.block-dimensions-kit-fpanel-find {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+}
+
+.block-dimensions-kit-fpanel-find .form-control {
+    flex: 1 1 10rem;
+    width: auto;
+}
+
+.block-dimensions-kit-fpanel-find .form-select {
+    flex: 0 1 auto;
+    width: auto;
+}
+
+.block-dimensions-kit-fpanel-list {
+    border: 1px solid var(--block-dimensions-kit-line);
+    border-radius: var(--block-dimensions-kit-radius-md);
+    display: flex;
+    flex-direction: column;
+    gap: 0.125rem;
+    margin-top: 0.375rem;
+    max-height: 15rem;
+    overflow-y: auto;
+    padding: 0.25rem;
+}
+
+.block-dimensions-kit-fpanel-row {
+    align-items: center;
+    background: transparent;
+    border: 0;
+    border-radius: var(--block-dimensions-kit-radius-xs);
+    color: var(--block-dimensions-kit-ink);
+    display: flex;
+    flex: none;
+    font-size: 0.8125rem;
+    gap: 0.5rem;
+    min-height: 2rem;
+    padding: 0 0.5rem;
+    text-align: start;
+}
+
+.block-dimensions-kit-fpanel-row:hover {
+    background: var(--block-dimensions-kit-hover);
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+.block-dimensions-kit-fpanel-row:active {
+    background: var(--block-dimensions-kit-pressed);
+    color: var(--block-dimensions-kit-brand-ink);
+}
+
+.block-dimensions-kit-fpanel-row[aria-pressed="true"] {
+    font-weight: 600;
+}
+
+.block-dimensions-kit-note {
+    color: var(--block-dimensions-kit-ink-muted);
+    font-size: 0.8125rem;
+    margin: 0.25rem 0;
+}
+
+.block-dimensions-kit-fpanel-foot {
+    border-top: 1px solid var(--block-dimensions-kit-line);
+    display: flex;
+    flex: none;
+    gap: 0.5rem;
+    justify-content: space-between;
+    padding: 0.75rem;
+}
+
+.block-dimensions-kit-fpanel-foot .btn {
+    min-height: 2rem;
+}
+
+/* The narrow step: the controls on a line of their own, then the scope, its cells sharing the width, then the
+   chips. A menu hangs from the controls' end, since under a button near the start it would leave the screen. */
+.block-dimensions-kit-bar--narrow > .block-dimensions-kit-bar-spacer {
+    display: none;
+}
+
+.block-dimensions-kit-bar--narrow > .block-dimensions-kit-bar-controls {
+    flex: 1 0 100%;
+}
+
+.block-dimensions-kit-bar--narrow > .block-dimensions-kit-seg {
+    flex: 1 0 100%;
+    order: 1;
+}
+
+/* An equal share each, but never less than the cell's words: in a side column a third of the line is too little. */
+.block-dimensions-kit-bar--narrow > .block-dimensions-kit-seg > .block-dimensions-kit-seg-cell {
+    flex: 1 1 0;
+    justify-content: center;
+    min-width: min-content;
+    padding: 0 0.375rem;
+}
+
+.block-dimensions-kit-bar--narrow > .block-dimensions-kit-chips {
+    order: 2;
+}
+
+.block-dimensions-kit-bar--narrow .block-dimensions-kit-capsule,
+.block-dimensions-kit-bar--narrow .block-dimensions-kit-anchor {
+    position: static;
+}
+
+.block-dimensions-kit-bar--narrow .block-dimensions-kit-menu {
+    max-width: 100%;
+}
+
+/* The line's width, which in a side column is less than the list's own. */
+.block-dimensions-kit-bar--narrow .block-dimensions-kit-suggest {
+    width: auto;
+}
+
+.block-dimensions-kit-bar--narrow.block-dimensions-kit-bar--searching .block-dimensions-kit-bar-cluster {
+    display: none;
+}
+
+.block-dimensions-kit-bar--narrow .block-dimensions-kit-search-field,
+.block-dimensions-kit-bar--narrow.block-dimensions-kit-bar--searching .block-dimensions-kit-search {
+    flex: 1 1 0;
+    min-width: 0;
+}
+
+.block-dimensions-kit-bar--narrow .block-dimensions-kit-search-field .block-dimensions-kit-search-input {
+    flex: 1 1 auto;
+    width: auto;
+}
+
+.block-dimensions-kit-fpanel--sheet {
+    border-radius: var(--block-dimensions-kit-radius-xl) var(--block-dimensions-kit-radius-xl) 0 0;
+    bottom: 0;
+    inset-inline: 0;
+    max-height: 80vh;
+    position: fixed;
+    top: auto;
+    width: auto;
+    z-index: 1050;
+}
+
+/* Motion: a toggle changes at fast, a hover arrives at fast and leaves at base, a layer enters from its button's
+   side and closes at once. */
+@media (prefers-reduced-motion: no-preference) {
+    .block-dimensions-kit-iconbtn,
+    .block-dimensions-kit-eraser,
+    .block-dimensions-kit-seg-cell,
+    .block-dimensions-kit-chip,
+    .block-dimensions-kit-clearall,
+    .block-dimensions-kit-fpanel-opt,
+    .block-dimensions-kit-box {
+        transition:
+            background-color var(--block-dimensions-kit-motion-fast) var(--block-dimensions-kit-motion-ease),
+            border-color var(--block-dimensions-kit-motion-fast) var(--block-dimensions-kit-motion-ease),
+            color var(--block-dimensions-kit-motion-fast) var(--block-dimensions-kit-motion-ease);
+    }
+
+    .block-dimensions-kit-menu .block-dimensions-kit-menu-item,
+    .block-dimensions-kit-menu-item > .block-dimensions-kit-icon:first-child,
+    .block-dimensions-kit-fpanel-row {
+        transition:
+            background-color var(--block-dimensions-kit-motion-base) var(--block-dimensions-kit-motion-ease),
+            color var(--block-dimensions-kit-motion-base) var(--block-dimensions-kit-motion-ease),
+            transform var(--block-dimensions-kit-motion-base) var(--block-dimensions-kit-motion-ease);
+    }
+
+    .block-dimensions-kit-menu .block-dimensions-kit-menu-item:hover,
+    .block-dimensions-kit-menu-item:hover > .block-dimensions-kit-icon:first-child,
+    .block-dimensions-kit-fpanel-row:hover {
+        transition-duration: var(--block-dimensions-kit-motion-fast);
+    }
+
+    .block-dimensions-kit-menu-item:not([aria-disabled="true"]):hover > .block-dimensions-kit-icon:first-child {
+        transform: translateX(0.125rem);
+    }
+
+    .dir-rtl .block-dimensions-kit-menu-item:not([aria-disabled="true"]):hover > .block-dimensions-kit-icon:first-child {
+        transform: translateX(-0.125rem);
+    }
+
+    .block-dimensions-kit-chevron {
+        transition: transform var(--block-dimensions-kit-motion-base) var(--block-dimensions-kit-motion-ease);
+    }
+
+    .block-dimensions-kit-box > .block-dimensions-kit-icon {
+        transform: scale(.6);
+        transition:
+            opacity var(--block-dimensions-kit-motion-fast) var(--block-dimensions-kit-motion-ease),
+            transform var(--block-dimensions-kit-motion-base) var(--block-dimensions-kit-motion-ease);
+    }
+
+    [aria-checked="true"] > .block-dimensions-kit-box > .block-dimensions-kit-icon,
+    [aria-pressed="true"] > .block-dimensions-kit-box > .block-dimensions-kit-icon {
+        transform: none;
+    }
+
+    .block-dimensions-kit-seg-thumb {
+        transition: transform var(--block-dimensions-kit-motion-base) var(--block-dimensions-kit-motion-ease);
+    }
+
+    [data-block-dimensions-kit-tip]::after,
+    [data-block-dimensions-kit-tip]::before {
+        transition: opacity var(--block-dimensions-kit-motion-fast) ease;
+    }
+
+    .block-dimensions-kit-menu:not([hidden]),
+    .block-dimensions-kit-fpanel:not([hidden]),
+    .block-dimensions-kit-search-field {
+        animation: block-dimensions-kit-enter var(--block-dimensions-kit-motion-fast) var(--block-dimensions-kit-motion-ease);
+    }
+
+    .block-dimensions-kit-fpanel--sheet:not([hidden]) {
+        animation-name: block-dimensions-kit-rise;
+    }
+
+    .block-dimensions-kit-spin {
+        animation: block-dimensions-kit-spin 700ms linear infinite;
+    }
+}
+
+/* The rest before a tooltip shows is not motion: it holds with less motion too. */
+[data-block-dimensions-kit-tip]:not([aria-expanded="true"]):hover::after,
+[data-block-dimensions-kit-tip]:not([aria-expanded="true"]):hover::before,
+[data-block-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::after,
+[data-block-dimensions-kit-tip]:not([aria-expanded="true"]):focus-visible::before {
+    transition-delay: 100ms;
+}
+
+.block-dimensions-kit-iconbtn[aria-expanded="true"] > .block-dimensions-kit-chevron {
+    transform: rotate(180deg);
+}
+
+@keyframes block-dimensions-kit-enter {
+    from {
+        opacity: 0;
+        transform: translateY(-0.25rem);
+    }
+}
+
+@keyframes block-dimensions-kit-rise {
+    from {
+        opacity: 0;
+        transform: translateY(0.25rem);
+    }
+}
+
+@keyframes block-dimensions-kit-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+
+/* mdl kit: end. */

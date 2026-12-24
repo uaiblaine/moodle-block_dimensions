@@ -29,6 +29,7 @@ use renderer_base;
 use stdClass;
 use templatable;
 use block_dimensions\local\dataset_provider;
+use block_dimensions\local\dimensionskit\assets;
 
 /**
  * Summary renderable class.
@@ -69,7 +70,6 @@ class summary implements renderable, templatable {
         $containerid = 'block-dimensions-' . uniqid();
         // The strings amd/src/filters.js writes into its own markup come only from here; a missing key renders wrong, silently.
         $labels = [
-            'filterall' => get_string('filterall', 'block_dimensions'),
             'noactiveplans' => get_string('noactiveplans', 'block_dimensions'),
             'nocompetencies' => get_string('nocompetencies', 'block_dimensions'),
             'loaderror' => get_string('loaderror', 'block_dimensions'),
@@ -77,12 +77,7 @@ class summary implements renderable, templatable {
             'removefromfavourites' => get_string('removefromfavourites', 'block_dimensions'),
             'ghostcardsubtitle' => get_string('ghostcardsubtitle', 'block_dimensions'),
             'ghostcardtitle' => get_string('ghostcardtitle', 'block_dimensions'),
-            'clearfilters' => get_string('clearfilters', 'block_dimensions'),
             'favouriteerror' => get_string('favouriteerror', 'block_dimensions'),
-            'resultsfound' => get_string('resultsfound', 'block_dimensions'),
-            'resultsnonefound' => get_string('resultsnonefound', 'block_dimensions'),
-            'paddleleft' => get_string('paddleleft', 'block_dimensions'),
-            'paddleright' => get_string('paddleright', 'block_dimensions'),
             'filterbyplan' => get_string('filterbyplan', 'block_dimensions'),
             'filterbycompetency' => get_string('filterbycompetency', 'block_dimensions'),
             'statusfilter' => get_string('statusfilter', 'block_dimensions'),
@@ -97,48 +92,58 @@ class summary implements renderable, templatable {
         return [
             'containerid' => $containerid,
             'showheading' => $uiconfig['showheading'],
-            'showsearch' => $uiconfig['showsearch'],
+            'searchenabled' => $uiconfig['showsearch'] ? 'true' : 'false',
             'showsectionheaders' => $uiconfig['showsectionheaders'],
             'endpointmethod' => 'block_dimensions_get_block_dataset',
             'filtersettingsjson' => json_encode($uiconfig['filtersettings']),
             'labelsjson' => json_encode($labels),
             'favouritesenabled' => $uiconfig['favouritesenabled'] ? 'true' : 'false',
-            'planline' => $this->line_context($containerid, 'plan', $uiconfig['showsearch']),
-            'competencyline' => $this->line_context($containerid, 'competency', $uiconfig['showsearch']),
+            'openstatus' => $this->remembered_status(),
+            // The icons are HTML, written into a script: no tag of theirs may end it.
+            'assetsjson' => json_encode(assets::export(), JSON_HEX_TAG),
+            'barsjson' => json_encode(self::bar_words($containerid), JSON_HEX_TAG),
         ];
     }
 
     /**
-     * The context of one section's filter line (templates/filter_line.mustache).
+     * The nouns of each section's filter bar; the kit has the words every bar shares.
      *
-     * Only the plans have a scope, the status buckets. The search is each section's own and
-     * searches that section's cards alone; enable_search takes it out of both lines.
-     *
-     * @param string $containerid The block's container id, the prefix of every id the line writes.
-     * @param string $type The section: plan or competency.
-     * @param bool $hassearch Whether the search is on.
-     * @return array
+     * @param string $containerid The block's container id, the prefix of every id a bar writes.
+     * @return array Section type => words, by the names amd/src/filters.js reads.
      */
-    protected function line_context(string $containerid, string $type, bool $hassearch): array {
-        $isplan = $type === 'plan';
+    private static function bar_words(string $containerid): array {
         return [
-            'id' => $containerid . '-' . $type,
-            'type' => $type,
-            'hasscope' => $isplan,
-            'hassearch' => $hassearch,
-            'searchlabel' => $isplan
-                ? get_string('line_search_plans', 'block_dimensions')
-                : get_string('line_search_competencies', 'block_dimensions'),
-            'searchplaceholder' => $isplan
-                ? get_string('line_search_plans_placeholder', 'block_dimensions')
-                : get_string('line_search_competencies_placeholder', 'block_dimensions'),
-            'itemslabel' => $isplan
-                ? get_string('landmark_plans', 'block_dimensions')
-                : get_string('landmark_competencies', 'block_dimensions'),
-            'panellabel' => $isplan
-                ? get_string('filterbyplan', 'block_dimensions')
-                : get_string('filterbycompetency', 'block_dimensions'),
+            'plan' => [
+                'id' => $containerid . '-plan',
+                'label' => get_string('filterbyplan', 'block_dimensions'),
+                'things' => get_string('bar_plans', 'block_dimensions'),
+                'thingsone' => get_string('bar_plan', 'block_dimensions'),
+                'search' => get_string('bar_search_plans', 'block_dimensions'),
+                'searchshort' => get_string('bar_search_short', 'block_dimensions'),
+                'items' => get_string('landmark_plans', 'block_dimensions'),
+            ],
+            'competency' => [
+                'id' => $containerid . '-competency',
+                'label' => get_string('filterbycompetency', 'block_dimensions'),
+                'things' => get_string('bar_competencies', 'block_dimensions'),
+                'thingsone' => get_string('bar_competency', 'block_dimensions'),
+                'search' => get_string('bar_search_competencies', 'block_dimensions'),
+                'searchshort' => get_string('bar_search_short', 'block_dimensions'),
+                'items' => get_string('landmark_competencies', 'block_dimensions'),
+            ],
         ];
+    }
+
+    /**
+     * The status bucket the user last chose in the plans' filter bar.
+     *
+     * The client opens on it only while it holds plans, and on the active one otherwise.
+     *
+     * @return string A bucket name; the active one for a user who never chose.
+     */
+    private function remembered_status(): string {
+        $status = (string) get_user_preferences('block_dimensions_planstatus', '', $this->user);
+        return dataset_provider::is_bucket($status) ? $status : dataset_provider::BUCKET_ACTIVE;
     }
 
     /**

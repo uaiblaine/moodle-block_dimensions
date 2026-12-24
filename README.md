@@ -9,9 +9,9 @@ A block that turns a learner's learning plans into cards: **plan cards** with a 
 plan's competencies, and **competency cards** that lead straight to each competency's courses.
 Cards carry the covers, colours, tags and display modes managed in
 [Competency Dimensions](https://github.com/uaiblaine/moodle-local_dimensions) (`local_dimensions`),
-and each section has a filter line of its own: status, search, favourites and filter chips.
+and each section has a filter bar of its own: status, search, favourites and filter chips.
 
-![The Dimensions page: the plans section with its status pills, search, favourites star and Filters, three favourite plan cards with covers, tags and competency trails, a ghost card counting the remaining plans, and the competencies section below](docs/screenshots/01-block-page.png)
+![The Dimensions page: the plans section with its plan status, search, favourites star and Filters, three favourite plan cards with covers, tags and competency trails, a ghost card counting the remaining plans, and the competencies section below](docs/screenshots/01-block-page.png)
 
 Moodle gives every learner a learning plan, but no fast way back into it: plans sit several clicks
 deep in the profile, and the Dashboard, the page learners actually open every session, says
@@ -25,7 +25,7 @@ It follows its companion's philosophy: no tables of its own, core subsystems whe
 - **Plan cards and competency cards**, with covers and colours from `local_dimensions`.
 - **A status scope** for plans: *Active*, *In review* and *Completed*, each loaded when first asked
   for.
-- **A filter line per section**: search, a favourites star and a Filters panel with counts, active
+- **A filter bar per section**: search, a favourites star and a Filters panel with counts, active
   filters as chips, folding down to a phone with the panel as a bottom sheet.
 - **Favourites first**: the first paint asks only for the starred cards; the rest load on demand.
 - **A page of its own** that can be offered as the start page.
@@ -50,7 +50,7 @@ horizontal one, which gives the trail a column of its own.
 Competency cards
 ----------------
 
-![Six competency cards with their covers, tags, stars and Access buttons, under the section's filter line](docs/screenshots/03-competency-cards.png)
+![Six competency cards with their covers, tags, stars and Access buttons, under the section's filter bar](docs/screenshots/03-competency-cards.png)
 
 Templates in the *competencies* display mode expand into one card per competency, showing only
 competencies linked to at least one visible course, and once even when several plans share them.
@@ -61,7 +61,7 @@ Status scope
 ------------
 
 Plans do not stop existing when they are finished. The plans section groups them in three
-buckets, **Active**, **In review** and **Completed**, as the scope of its filter line. Only the
+buckets, **Active**, **In review** and **Completed**, as the scope of its filter bar. Only the
 opening bucket is loaded with the page; the others are fetched the first time the learner picks
 them, and kept. A bucket with no plans is not drawn.
 
@@ -75,37 +75,36 @@ carry their own chip:
 
 A learner needs `moodle/competency:planviewowndraft` to see their own plan while it is under
 review. That is core's rule, not the block's, and no role holds it by default: without it the
-*In review* bucket stays empty and its pill is not drawn.
+*In review* bucket stays empty and is not offered. The block reopens on the bucket the learner chose last, while
+it holds plans.
 
 
-The filter line
----------------
+The filter bar
+--------------
 
-Plans and competencies each get one line under their heading: the status pills (plans only), a
-search, a favourites star and **Filters**.
+Plans and competencies each get one bar under their heading: the plan status (plans only), the number
+of cards shown, a favourites star, **Filters** and a search.
 
-![The competencies section's Filters panel: Focus area and Type pills, each value with a count, a scroll arrow for the values that overflow, and Show 27](docs/screenshots/06-filter-panel.png)
+![The competencies section's Filters panel: the Focus area and Type groups, each value with a count, and Show 27](docs/screenshots/06-filter-panel.png)
 
 **Filters** opens a panel with the section's tag filters (the custom fields managed in
 `local_dimensions`, labelled with their names), a count on every value and *Show N* at its foot. A
-filter can be a row of pills or a native dropdown (`*_displaymode`). Each active filter becomes a
-chip under the line, with *Clear all* from two chips up, and the button carries a count badge.
+filter with more than eight values is a list with a search of its own. Each filter in force becomes a
+chip under the bar, the star too, with *Clear all* from two chips up; the button carries a count badge.
 
-![Two active filters, Digital and Elective, as chips under the competencies line with Clear all, the Filters button showing 2, and the six matching competency cards](docs/screenshots/07-filter-chips.png)
+![Two active filters, Digital and Elective, as chips under the competencies bar with Clear all, the Filters button showing 2, and the six matching competency cards](docs/screenshots/07-filter-chips.png)
 
-Each section's search reaches only that section's cards, accent- and case-insensitively ("lingua"
-finds "língua"), and combines with the filters. Its suggestions list the matching filters first,
-with the number of cards each would leave, then the matching cards; `/` opens the search.
+The search opens in place from its icon and reaches only that section's cards, accent- and
+case-insensitively ("lingua" finds "língua"), together with the filters. Its suggestions list the matching
+filters first, with the number of cards each would leave, then the matching cards; `/` opens the search.
 
 ![The competencies search with comm typed: the suggestion list offers the Community filter with its count, then two matching competencies](docs/screenshots/08-search-suggestions.png)
 
-Each line measures its own width and folds: Filters loses its word, the search becomes an icon,
-then the line splits in two. From the third step the search grows over the line, with a close
-button; at the two-line step the panel is a bottom sheet. So the block works on a wide page, in a
-narrow column and on a phone.
+Each bar measures its own width. In a narrow column or on a phone the plan status takes a line of its
+own, the open search takes the whole line and the panel is a bottom sheet.
 
 <p>
-<img src="docs/screenshots/09-mobile.png" alt="The block on a phone: search, star and Filters on the first line, the status pills on the second, and one card per row" width="250">
+<img src="docs/screenshots/09-mobile.png" alt="The block on a phone: search, star and Filters on the first line, the plan status on the second, and one card per row" width="250">
 &nbsp;&nbsp;
 <img src="docs/screenshots/10-mobile-sheet.png" alt="On a phone: the plans section's Filters panel as a bottom sheet, with the Focus area and Career stage filters as dropdowns and a Show 6 button" width="250">
 &nbsp;&nbsp;
@@ -134,7 +133,7 @@ loading together.
 Dark mode and the family theme
 ------------------------------
 
-![The Dimensions page in Moodle's dark mode: the section headings, filter lines and card bodies on the dark palette, the covers unchanged](docs/screenshots/12-dark.png)
+![The Dimensions page in Moodle's dark mode: the section headings, filter bars and card bodies on the dark palette, the covers unchanged](docs/screenshots/12-dark.png)
 
 Every colour comes from the theme's tokens, so the block follows Moodle's dark mode; the covers and
 colours set on a plan stay as the administrator chose them.
@@ -196,10 +195,9 @@ All settings live under *Site administration > Plugins > Blocks > Dimensions*:
 - **Appearance**: show the "My competencies" heading (`show_heading`), hide the block title bar
   (`hide_block_title`), show a heading above each card group (`enable_section_headers`), and choose
   the plan card layout (`plancard_layout`, vertical or horizontal).
-- **Search**: a search field in each section's filter line (`enable_search`).
+- **Search**: a search in each section's filter bar (`enable_search`).
 - **Filters**: enable each of the four tag filters independently (`enable_plan_tag1_filter`,
-  `enable_plan_tag2_filter`, `enable_competency_tag1_filter`, `enable_competency_tag2_filter`) and
-  choose how each one shows in the Filters panel (`*_displaymode`, pills or dropdown).
+  `enable_plan_tag2_filter`, `enable_competency_tag1_filter`, `enable_competency_tag2_filter`).
 - **Favourites**: the stars and the favourites-first loading (`enable_favourites`, on by default).
 - **Trail**: trail steps as links with the return-to-plan integration (`enable_trail_links`).
 - **Own page**: the block's content on a page of its own (`enable_page`, off by default).
@@ -262,7 +260,7 @@ Three AJAX-only external functions back the block (all require login, reject gue
 the user context):
 
 - `block_dimensions_get_block_dataset`: the card dataset; supports favourites-only loading,
-  per-section loading and one plan status bucket at a time, plus the counts every pill needs.
+  per-section loading and one plan status bucket at a time, plus the count of each bucket.
 - `block_dimensions_toggle_favourite`: stars a plan or competency only when the block lists it to
   the caller, and unstars any of the caller's own favourites.
 - `block_dimensions_set_return_context`: arms `local_dimensions`' *Return to plan* button before
@@ -276,9 +274,10 @@ The block aims at WCAG 2.1 AA:
 
 - Cards use the stretched-link pattern: one real link per card, no nested interactive elements;
   stars are native buttons named after their card, with `aria-pressed`.
-- Status pills and filter pills are radio groups with roving tabindex and full keyboard support
-  (arrows, Home/End); every control has an accessible name, and the line's controls are 44px.
-- Live regions announce result counts, loading, empty states and favourite errors.
+- The plan status and the filters are radio groups with roving tabindex and full keyboard support
+  (arrows, Home/End); every control has an accessible name and a tooltip, and the bar is 44px tall on a
+  touch screen.
+- Live regions announce each bar's count, loading, empty states and favourite errors.
 - A control that leaves the page (a removed favourite, the *View more items* card, *Clear filters*)
   hands the focus on instead of dropping it.
 - Trail completion is conveyed in text for screen readers, not by colour alone; decorative imagery
@@ -356,8 +355,9 @@ us a pull request on GitHub with modifications.
 Data stored
 -----------
 
-The block has no database tables of its own (it ships no `db/install.xml`). It keeps one kind of
-personal data, **favourites**, in core's `favourite` table:
+The block has no database tables of its own (it ships no `db/install.xml`). It keeps two kinds of
+personal data in core's tables: **favourites**, in `favourite`, and **the plan status last chosen**, in
+`user_preferences`.
 
 - One row per card a learner stars: the learner, the item type (`plan` or `competency`), the plan
   or competency id and the time, with component `block_dimensions`, always in the learner's own
@@ -369,14 +369,17 @@ personal data, **favourites**, in core's `favourite` table:
   with the block's component; core's uninstall routine does not, so the plugin ships its own
   `db/uninstall.php`. Switching favourites off (`enable_favourites`) hides the stars but keeps the
   rows.
+- One preference per learner, `block_dimensions_planstatus` (`active`, `review` or `complete`), written when
+  they choose a plan status, so the block reopens on it. Only the learner can change it. Core deletes it
+  with the account, and uninstalling the block deletes it for everybody.
 
 The block also arms `local_dimensions`' *Return to plan* button through that plugin's session cache,
 which lasts as long as the login session, four hours at most. Everything else is
 computed per request from core competency data and `local_dimensions` caches.
 
-All of it is covered by the Privacy API, through a link to the core Favourites subsystem: a data
-request exports the learner's favourites under the block's name, one list per item type, and a
-deletion request removes them, for one learner, for selected learners or for a whole user context.
+All of it is covered by the Privacy API, through a link to the core Favourites subsystem and a declared
+user preference: a data request exports the learner's favourites under the block's name, one list per item
+type, and the plan status, and a deletion request removes the favourites, for one learner, for selected learners or for a whole user context.
 The block reads no other user's data and shows no user profile fields.
 
 

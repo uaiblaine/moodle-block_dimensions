@@ -2,7 +2,7 @@
 Feature: The block's search, favourites star and tag filters keep the cards within reach
   In order to find my plans whatever I filtered by
   As a learner
-  The block must say when nothing matched, keep the favourites view it opened with, and survive a tag value holding a quote
+  The block must say when nothing matched, keep the favourites view it opened with, and take a tag value holding a quote
 
   Background:
     Given the following "users" exist:
@@ -33,12 +33,13 @@ Feature: The block's search, favourites star and tag filters keep the cards with
     # Control: with no search the learner's card is on screen and the empty state says nothing.
     And I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     And ".block_dimensions [data-section-empty=plan]" "css_element" should not be visible
-    When I set the field "Search plans" to "zzz"
+    When I click on "Search plans" "button" in the ".block_dimensions [data-bar-type=plan]" "css_element"
+    And I set the field "Search plans…" to "zzz"
     Then I should see "No results found." in the ".block_dimensions [data-section-empty=plan]" "css_element"
     And I should not see "Teaching practice"
     And I should not see "No competencies in your plans."
-    # The eraser, never a cross: the plans' line holds its own search.
-    When I click on "Clear text" "button" in the ".block_dimensions [data-line-type=plan]" "css_element"
+    # The eraser, never a cross: the plans' bar holds its own search.
+    When I click on "Clear text" "button" in the ".block_dimensions [data-bar-type=plan]" "css_element"
     Then I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     And ".block_dimensions [data-section-empty=plan]" "css_element" should not be visible
 
@@ -55,14 +56,14 @@ Feature: The block's search, favourites star and tag filters keep the cards with
     And "student1" has marked the learning plan "Teaching practice" as a favourite
     When I log in as "student1"
     Then I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    And the "aria-pressed" attribute of ".block_dimensions [data-fav-star=plan]" "css_element" should contain "true"
+    And the "aria-pressed" attribute of ".block_dimensions [data-bar-type=plan] [aria-pressed]" "css_element" should contain "true"
     And ".dims-ghost-card" "css_element" should exist in the ".block_dimensions [data-cards-type=plan]" "css_element"
     And I should not see "Field safety"
-    When I click on ".block_dimensions [data-status-filter=complete]" "css_element"
+    When I choose the "Completed" plan status in the Dimensions block
     Then I should see "Induction 2025" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    When I click on ".block_dimensions [data-status-filter=active]" "css_element"
+    When I choose the "Active" plan status in the Dimensions block
     Then I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    And the "aria-pressed" attribute of ".block_dimensions [data-fav-star=plan]" "css_element" should contain "true"
+    And the "aria-pressed" attribute of ".block_dimensions [data-bar-type=plan] [aria-pressed]" "css_element" should contain "true"
     And ".dims-ghost-card" "css_element" should exist in the ".block_dimensions [data-cards-type=plan]" "css_element"
     When I click on "View more items" "button" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     Then I should see "Field safety" in the ".block_dimensions [data-cards-type=plan]" "css_element"
@@ -80,22 +81,21 @@ Feature: The block's search, favourites star and tag filters keep the cards with
       | Induction 2025    | student1 | complete | comp1        |
     And "student1" has marked the learning plan "Teaching practice" as a favourite
     And I log in as "student1"
-    And the "aria-pressed" attribute of ".block_dimensions [data-fav-star=plan]" "css_element" should contain "true"
-    And I click on ".block_dimensions [data-status-filter=complete]" "css_element"
+    And the "aria-pressed" attribute of ".block_dimensions [data-bar-type=plan] [aria-pressed]" "css_element" should contain "true"
+    And I choose the "Completed" plan status in the Dimensions block
     And I should see "Induction 2025" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    And I set the field "Search plans" to "Field"
+    And I click on "Search plans" "button" in the ".block_dimensions [data-bar-type=plan]" "css_element"
+    And I set the field "Search plans…" to "Field"
     # Precondition: the search has run over the completed plans before the switch; a switch made
     # before it runs would leave the search handler, not the switch, to fetch the missing plans.
     And I should see "No results found." in the ".block_dimensions [data-section-empty=plan]" "css_element"
-    When I click on ".block_dimensions [data-status-filter=active]" "css_element"
+    When I choose the "Active" plan status in the Dimensions block
     Then I should see "Field safety" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    And the "aria-pressed" attribute of ".block_dimensions [data-fav-star=plan]" "css_element" should contain "false"
+    And the "aria-pressed" attribute of ".block_dimensions [data-bar-type=plan] [aria-pressed]" "css_element" should contain "false"
     And I should not see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
 
-  # A rebuilt panel gives focus back to the pill that had it, found by a selector built from the
-  # pill's value. "Clear filters" rebuilds the panels; clicked from script, it leaves focus on the
-  # tag pill, as a rebuild does when it comes from a load that lands while the learner is on a pill.
-  Scenario: A plan tag value holding a double quote survives a filter panel rebuild
+  # A tag value is the site's own text, and the bar carries it whole: to the filter, to its chip and back.
+  Scenario: A plan tag value holding a double quote filters the plans
     Given the following config values are set as admin:
       | enable_plan_tag1_filter | 1 | block_dimensions |
     And the following "core_competency > templates" exist:
@@ -108,12 +108,9 @@ Feature: The block's search, favourites star and tag filters keep the cards with
       | Teaching practice | student1 | active | comp1        |
     And I log in as "student1"
     And I should see "Fire safety" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    # The tag pills live in the plans' Filters panel.
-    And I click on "Filters" "button" in the ".block_dimensions [data-line-type=plan]" "css_element"
-    When I click on "Level \"A\"" "button" in the ".block_dimensions [data-filters-type=plan]" "css_element"
-    # Preconditions: the tag filter hides the untagged plan, and the pill holds focus before the rebuild.
+    When I click on "Filters" "button" in the ".block_dimensions [data-bar-type=plan]" "css_element"
+    And I click on "Level \"A\"" "button" in the "[id$='-plan-filters']" "css_element"
     Then I should not see "Teaching practice"
-    And the focused element is "Level \"A\"" "button" in the ".block_dimensions [data-filters-type=plan]" "css_element"
-    When I click on ".block_dimensions [data-clear-type=plan]" "css_element" skipping visibility check
+    And I should see "Fire safety" in the ".block_dimensions [data-cards-type=plan]" "css_element"
+    When I click on "Clear filters" "button" in the "[id$='-plan-filters']" "css_element"
     Then I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
-    And the focused element is "Level \"A\"" "button" in the ".block_dimensions [data-filters-type=plan]" "css_element"

@@ -26,6 +26,7 @@
 // NOTE: no MOODLE_INTERNAL test here, this file may be required by behat before including /config.php.
 require_once(__DIR__ . '/../../../../lib/behat/behat_base.php');
 
+use Behat\Mink\Element\NodeElement;
 use Behat\Mink\Exception\ExpectationException;
 use Moodle\BehatExtension\Exception\SkippedException;
 
@@ -308,5 +309,59 @@ class behat_block_dimensions extends behat_base {
                     . 'relative invariant the other scenarios assert holds here and is not skipped.'
             );
         }
+    }
+
+    /**
+     * Choose a plan status in the block's filter bar.
+     *
+     * @When I choose the :status plan status in the Dimensions block
+     * @param string $status The status, as the bar writes it.
+     */
+    public function i_choose_the_plan_status(string $status): void {
+        $this->plan_status($status)->click();
+        $this->wait_for_pending_js();
+    }
+
+    /**
+     * Check which plan status is chosen.
+     *
+     * @Then /^the "(?P<status_string>[^"]*)" plan status should (?P<not>not )?be chosen in the Dimensions block$/
+     * @param string $status The status, as the bar writes it.
+     * @param string $not Whether it must not be the chosen one.
+     */
+    public function the_plan_status_should_be_chosen(string $status, string $not = ''): void {
+        $expected = trim($not) === '' ? 'true' : 'false';
+        $this->spin(
+            fn() => $this->plan_status($status)->getAttribute('aria-checked') === $expected,
+            [],
+            false,
+            new ExpectationException("The plan status \"$status\" is not aria-checked=\"$expected\".", $this->getSession())
+        );
+    }
+
+    /**
+     * Check the number beside a plan status.
+     *
+     * @Then the :status plan status should count :count in the Dimensions block
+     * @param string $status The status, as the bar writes it.
+     * @param string $count The number, or "nothing" for a status without one.
+     */
+    public function the_plan_status_should_count(string $status, string $count): void {
+        $words = trim((string) preg_replace('/\s+/', ' ', $this->plan_status($status)->getText()));
+        $expected = $count === 'nothing' ? $status : "$status $count";
+        if ($words !== $expected) {
+            throw new ExpectationException("The plan status reads \"$words\", not \"$expected\".", $this->getSession());
+        }
+    }
+
+    /**
+     * A plan status of the block's filter bar.
+     *
+     * @param string $status The status, as the bar writes it.
+     * @return NodeElement
+     */
+    private function plan_status(string $status): NodeElement {
+        return $this->find('xpath', "//*[@data-bar-type = 'plan']//button[@role = 'radio'][*[normalize-space() = "
+            . behat_context_helper::escape($status) . ']]');
     }
 }

@@ -24,39 +24,22 @@
     renders them with the plan_card and competency_card templates.
 
     Each section, plans then competencies, is its heading (enable_section_headers), its
-    filter line (block_dimensions/filter_line) and its grid, in that order: the line sits
-    under the heading, or first in its section when the headings are off.
+    filter bar and its grid, in that order. The bar's place holds a skeleton of it until
+    block_dimensions/filter_bar draws it there; without JavaScript the skeleton is not shown.
 
     Example context (json):
     {
         "containerid": "block_dimensions_1",
         "showheading": true,
-        "showsearch": true,
         "showsectionheaders": true,
         "endpointmethod": "block_dimensions_get_block_dataset",
         "filtersettingsjson": "{}",
         "favouritesenabled": true,
         "labelsjson": "{}",
-        "planline": {
-            "id": "block_dimensions_1-plan",
-            "type": "plan",
-            "hasscope": true,
-            "hassearch": true,
-            "searchlabel": "Search plans",
-            "searchplaceholder": "Search plans…",
-            "itemslabel": "Learning plans",
-            "panellabel": "Filter learning plans"
-        },
-        "competencyline": {
-            "id": "block_dimensions_1-competency",
-            "type": "competency",
-            "hasscope": false,
-            "hassearch": true,
-            "searchlabel": "Search competencies",
-            "searchplaceholder": "Search competencies…",
-            "itemslabel": "Competencies",
-            "panellabel": "Filter competencies"
-        }
+        "searchenabled": true,
+        "openstatus": "active",
+        "assetsjson": "{}",
+        "barsjson": "{}"
     }
 }}
 <div id="{{containerid}}" class="block-dimensions-content" role="region" aria-label="{{#str}}mycompetencies, block_dimensions{{/str}}">
@@ -84,9 +67,9 @@
         {{#str}}sectionheader_plan, block_dimensions{{/str}}
     </h3>
     {{/showsectionheaders}}
-    {{#planline}}
-    {{> block_dimensions/filter_line }}
-    {{/planline}}
+    <div class="dims-bar" data-bar-type="plan">
+        <div class="dims-bar-skeleton" aria-hidden="true"><span></span><span></span></div>
+    </div>
     {{!
         Each <nav> gets its own type-specific aria-label so they are
         distinguishable when navigating by landmark (WCAG 1.3.1, 2.4.6).
@@ -108,9 +91,9 @@
         {{#str}}sectionheader_competency, block_dimensions{{/str}}
     </h3>
     {{/showsectionheaders}}
-    {{#competencyline}}
-    {{> block_dimensions/filter_line }}
-    {{/competencyline}}
+    <div class="dims-bar" data-bar-type="competency">
+        <div class="dims-bar-skeleton" aria-hidden="true"><span></span><span></span></div>
+    </div>
     <nav aria-label="{{#str}}landmark_competencies, block_dimensions{{/str}}">
         <ul class="row list-unstyled" role="list" data-cards-type="competency"></ul>
         <div class="dims-section-empty mb-4" data-section-empty="competency" style="display:none;">
@@ -123,7 +106,6 @@
 
     <p class="text-muted small dims-empty-state" style="display:none;"></p>
 
-    <span class="visually-hidden" data-results-status role="status" aria-live="polite"></span>
     <span class="visually-hidden" data-fav-status role="status" aria-live="assertive"></span>
 
     <noscript>
@@ -137,6 +119,10 @@ require(['block_dimensions/filters'], function(Filters) {
         endpointmethod: '{{endpointmethod}}',
         filtersettings: {{{filtersettingsjson}}},
         favouritesenabled: {{favouritesenabled}},
+        searchenabled: {{searchenabled}},
+        openstatus: '{{openstatus}}',
+        assets: {{{assetsjson}}},
+        bars: {{{barsjson}}},
         labels: {{{labelsjson}}}
     });
 });
