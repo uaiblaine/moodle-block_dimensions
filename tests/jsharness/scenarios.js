@@ -9,15 +9,22 @@
  */
 /* eslint-disable */
 const L = {
-    filterall: 'All', filterbyplan: 'Filter plans', filterbycompetency: 'Filter comps',
-    noactiveplans: 'NOACTIVE', nocompetencies: 'NOCOMPS', resultsnonefound: 'NONEFOUND',
-    resultsfound: 'P={$a->plans} C={$a->competencies}', loaderror: 'LOADERROR',
-    ghostcardtitle: 'More', ghostcardsubtitle: 'sub',
-    clearfilters: 'Clear', statusfilter: 'Status', statusactive: 'Active', statusreview: 'In review',
+    filterbyplan: 'Filter plans', filterbycompetency: 'Filter comps',
+    noactiveplans: 'NOACTIVE', nocompetencies: 'NOCOMPS', loaderror: 'LOADERROR',
+    ghostcardtitle: 'More', ghostcardsubtitle: 'sub', statusfilter: 'Status', statusactive: 'Active', statusreview: 'In review',
     statuscomplete: 'Completed', statusloadingactive: 'LOADING-ACTIVE', statusloadingreview: 'LOADING-REVIEW',
     statusloadingcomplete: 'LOADING-COMPLETE',
-    favouriteerror: 'FAVERR', addtofavourites: 'ADD', removefromfavourites: 'REMOVE', paddleleft: 'L', paddleright: 'R'
+    favouriteerror: 'FAVERR', addtofavourites: 'ADD', removefromfavourites: 'REMOVE'
 };
+
+// The words of the two bars and the kit's assets, as classes/output/summary.php writes them.
+const ASSETS = {strings: {favourites: 'Favourites'}, icons: {}};
+const barWords = (id) => ({
+    plan: {id: id + '-plan', label: 'Filter plans', things: 'plans', thingsone: 'plan', search: 'Search plans',
+        searchshort: 'Search', items: 'Plans'},
+    competency: {id: id + '-competency', label: 'Filter comps', things: 'competencies', thingsone: 'competency',
+        search: 'Search comps', searchshort: 'Search', items: 'Comps'}
+});
 
 // The line of a section whose search or tags hide every card, as templates/summary.mustache writes it.
 function sectionEmpty(type) {
@@ -25,35 +32,8 @@ function sectionEmpty(type) {
         + '<button type="button" data-empty-clear="' + type + '">Clear</button></div>';
 }
 
-// One section's filter line, with the hooks templates/filter_line.mustache writes.
-function line(id, type) {
-    const lid = id + '-' + type;
-    return '<div class="dims-line-toolbar" data-region="dims-line-toolbar" data-line-type="' + type + '" hidden>'
-        + '<div class="dims-line" data-region="dims-line">'
-        + (type === 'plan' ? '<div class="dims-line-scope" data-region="dims-line-scope" hidden></div>' : '')
-        + '<div class="dims-line-search" data-region="dims-line-search"><label for="' + lid + '-search">Search</label>'
-        + '<input type="search" id="' + lid + '-search" class="dims-line-input" data-search-type="' + type + '">'
-        + '<button type="button" class="dims-line-eraser" data-action="dims-search-clear" hidden></button></div>'
-        + '<button type="button" class="dims-line-searchopen" data-action="dims-search-open" aria-expanded="false"></button>'
-        + '<button type="button" class="dims-line-star" data-region="dims-line-star" data-fav-star="' + type + '" aria-pressed="false" title="Favourites" hidden>'
-        + '<i class="fa fa-star-o"></i><span><span data-fav-count></span></span></button>'
-        + '<div class="dims-line-filters" data-region="dims-line-filters" hidden>'
-        + '<button type="button" class="dims-line-filterstoggle" data-action="dims-filters-toggle" aria-expanded="false">Filters'
-        + ' <span data-region="dims-line-badge" hidden></span></button>'
-        + '<div class="dims-line-panel" id="' + lid + '-panel" data-region="dims-line-panel" hidden>'
-        + '<div class="dims-filters-host" data-filters-type="' + type + '"></div>'
-        + '<button type="button" class="dims-clear-filters-btn" data-clear-type="' + type + '" style="display:none">Clear</button>'
-        + '<button type="button" data-action="dims-panel-show">Show <span data-region="dims-panel-count">0</span></button>'
-        + '</div></div>'
-        + '<button type="button" class="dims-line-searchclose" data-action="dims-search-close"></button>'
-        + '<div class="dims-line-suggest" id="' + lid + '-suggest" data-region="dims-line-suggest" data-label-filters="FILTERS"'
-        + ' data-label-start="START" data-label-items="ITEMS" hidden></div>'
-        + '</div>'
-        + '<div class="dims-line-chips" data-region="dims-line-chips" data-label-remove="Remove" hidden>'
-        + '<div data-region="dims-line-chiplist"></div>'
-        + '<button type="button" data-action="dims-clear-all" hidden>Clear all</button></div>'
-        + '</div>';
-}
+// The place of one section's bar, holding its skeleton, as templates/summary.mustache writes it.
+const barPlace = (type) => '<div class="dims-bar" data-bar-type="' + type + '"><div class="dims-bar-skeleton"></div></div>';
 
 function shell(id) {
     return '<div id="' + id + '" class="block-dimensions-content">'
@@ -61,13 +41,13 @@ function shell(id) {
         + '<div class="dims-error-message" role="alert" style="display:none;"><span class="dims-error-text"></span>'
         + '<button type="button" class="dims-error-retry">Retry</button></div>'
         + '<h3 class="dims-section-header" data-section-header="plan" style="display:none">Plans</h3>'
-        + line(id, 'plan')
+        + barPlace('plan')
         + '<nav><ul data-cards-type="plan"></ul>' + sectionEmpty('plan') + '</nav>'
         + '<h3 class="dims-section-header" data-section-header="competency" style="display:none">Comps</h3>'
-        + line(id, 'competency')
+        + barPlace('competency')
         + '<nav><ul data-cards-type="competency"></ul>' + sectionEmpty('competency') + '</nav>'
         + '<p class="dims-empty-state" style="display:none;"></p>'
-        + '<span data-results-status></span><span data-fav-status></span>'
+        + '<span data-fav-status></span>'
         + '</div>';
 }
 
@@ -86,20 +66,15 @@ async function micro(n) {
 }
 
 let counter = 0;
-function mount(opts, preset) {
+function mount(opts) {
     const id = 'blk' + (++counter);
     const wrap = document.createElement('div');
     wrap.innerHTML = shell(id);
     document.getElementById('host').appendChild(wrap);
-    if (preset) {
-        // A value the browser put back in both inputs before the module ran.
-        wrap.querySelectorAll('.dims-line-input').forEach((input) => {
-            input.value = preset;
-        });
-    }
     const base = __calls.length;
     __mods['block_dimensions/filters'].init(Object.assign({
-        containerid: id, endpointmethod: 'ep', favouritesenabled: false, filtersettings: {}, labels: L
+        containerid: id, endpointmethod: 'ep', favouritesenabled: false, filtersettings: {}, labels: L,
+        searchenabled: true, openstatus: 'active', assets: ASSETS, bars: barWords(id)
     }, opts || {}));
     const c = document.getElementById(id);
     return {
@@ -120,48 +95,61 @@ const skel = (c) => Array.from(c.querySelectorAll('.dims-skeleton-card')).filter
 const skelAll = (c) => c.querySelectorAll('.dims-skeleton-card').length;
 const loading = (c) => vis(c.querySelector('.dims-loading-state'));
 const loadText = (c) => c.querySelector('.dims-loading-state').textContent.trim();
-const region = (c) => c.querySelector('[data-results-status]').textContent;
 const errorShown = (c) => vis(c.querySelector('.dims-error-message'));
 // Whether a section says that nothing matched, and what the block says about being empty: its own line,
 // or the line of any section.
 const sectionSays = (c, type) => vis(c.querySelector('[data-section-empty="' + type + '"]'));
 const empty = (c) => vis(c.querySelector('.dims-empty-state')) ? c.querySelector('.dims-empty-state').textContent
     : ['plan', 'competency'].filter((type) => sectionSays(c, type)).map(() => 'NONEFOUND')[0] || '';
-// A status pill drawn: the scope writes every bucket, the ones that are not a choice hidden, and is
-// itself hidden while fewer than two are.
-const pill = (c, key) => { const p = c.querySelector('.dims-status-filter-btn[data-status-filter="' + key + '"]:not([hidden])');
-    return p && !p.closest('[data-region="dims-line-scope"]').hidden ? p : null; };
-const checked = (c) => { const p = c.querySelector('.dims-status-filter-btn[aria-checked="true"]'); return p ? p.dataset.statusFilter : null; };
-const busy = (c) => { const p = c.querySelector('.dims-status-filter-btn[aria-busy="true"]'); return p ? p.dataset.statusFilter : null; };
+// The bar of a section: the stub harness.html mounts in its place, found by the data- attributes it writes.
+const barOf = (c, type) => c.querySelector('[data-bar-type="' + type + '"]');
+const drawn = (c, type) => !barOf(c, type).hidden && !!barOf(c, type).querySelector('[data-bar-count]');
+// The number of items a bar says its list shows; null while it says none, or is not drawn.
+const count = (c, type) => { const n = barOf(c, type).querySelector('[data-bar-count]'); return n && n.textContent !== '' ? +n.textContent : null; };
+// A status pill drawn: the scope holds the buckets that are a choice, and is absent while fewer than two are.
+const pill = (c, key) => barOf(c, 'plan').querySelector('[data-status-filter="' + key + '"]');
+const checked = (c) => { const p = c.querySelector('[data-status-filter][aria-checked="true"]'); return p ? p.dataset.statusFilter : null; };
+// The bucket on its way, whose skeleton marks the plan list busy.
+const busy = (c) => (c.querySelector('[data-cards-type="plan"]').getAttribute('aria-busy') === 'true' ? checked(c) : null);
 const focused = () => document.activeElement && document.activeElement.dataset
     ? (document.activeElement.dataset.statusFilter || document.activeElement.className) : null;
 const tagPills = (c) => c.querySelectorAll('[data-filter-field="plan_tag1"]').length;
+// One option of a tag group, "Any" by the empty value, and the number a control carries.
+const tagOption = (c, field, value) => Array.from(c.querySelectorAll('[data-filter-field="' + field + '"]'))
+    .find((el) => el.dataset.filterValue === value) || null;
+const counted = (el) => (el && 'count' in el.dataset ? +el.dataset.count : null);
+// What is in force in a section, by its chips: the star, the tags and the text.
+const chipWords = (c, type) => Array.from(barOf(c, type).querySelectorAll('[data-chip]')).map((chip) => chip.textContent);
+const chip = (c, type, words) => Array.from(barOf(c, type).querySelectorAll('[data-chip]')).find((el) => el.textContent === words);
+const clearAll = (c, type) => barOf(c, type).querySelector('[data-clear-all]');
+// A suggestion of a section's search: a filter by its key, an item by its card's id.
+const suggested = (c, type, key) => Array.from(barOf(c, type).querySelectorAll('[data-suggest-filter]'))
+    .find((el) => el.dataset.suggestFilter === key) || null;
+const suggestedItem = (c, type, id) => barOf(c, type).querySelector('[data-suggest-item="' + id + '"]');
 // A section's star: 'true' pressed, 'false' released, 'none' when it is not drawn.
 const star = (c, type) => c.querySelector('[data-fav-star="' + type + '"]');
-const favChecked = (c, type) => { const b = star(c, type); return b && !b.hidden ? b.getAttribute('aria-pressed') : 'none'; };
-// Release a section's star, as the "Show all" pill did: every card of the section.
+const favChecked = (c, type) => { const b = star(c, type); return b ? b.getAttribute('aria-pressed') : 'none'; };
+// Release a section's star: every card of the section.
 function showAll(c, type) {
     const b = star(c, type);
     if (b && b.getAttribute('aria-pressed') === 'true') {
         b.click();
     }
 }
-// Type the same text into both sections' search fields, which share one debounce.
-function typeSearch(c, v) {
-    c.querySelectorAll('.dims-line-input').forEach((i) => {
-        i.value = v;
-        i.dispatchEvent(new Event('input', {bubbles: true}));
-    });
-}
+const searchField = (c, type) => barOf(c, type).querySelector('.dims-line-input');
 // Type into one section's search field alone.
 function typeSearchIn(c, type, v) {
-    const i = c.querySelector('.dims-line-input[data-search-type="' + type + '"]');
+    const i = searchField(c, type);
     i.value = v;
     i.dispatchEvent(new Event('input', {bubbles: true}));
 }
-function key(k) {
-    document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
+// Type the same text into the search field of every bar drawn; they share one debounce.
+function typeSearch(c, v) {
+    ['plan', 'competency'].filter((type) => searchField(c, type)).forEach((type) => typeSearchIn(c, type, v));
 }
+const retry = (c) => c.querySelector('.dims-error-retry').click();
+// What the preferences were asked to keep since a mark taken with __prefs.length.
+const saved = (mark) => __prefs.slice(mark).map((p) => p.name + '=' + p.value);
 
 function base(extra) {
     return Object.assign({
@@ -174,6 +162,9 @@ function base(extra) {
 const fullActive = () => base({plancards: [card(1, 'Alpha'), card(2, 'Beta')],
     competencycards: [card(11, 'Comp one'), card(12, 'Comp two')], totalplans: 2, totalcompetencies: 2, favouritesenabled: true});
 
+// The counts of an answer that leaves a bucket chosen earlier with nothing: the block opens on Active.
+const noReview = {active: 2, review: 0, complete: 1};
+
 const results = [];
 function check(name, pass, detail) {
     results.push({name: name, pass: !!pass, detail: detail});
@@ -181,9 +172,9 @@ function check(name, pass, detail) {
 
 async function retryRebuildsTheBlock() {
     // No favourites at all: the first load fetches both groups in full.
-    const phase1 = () => base({plancards: [], competencycards: [], hasplancards: false, hascompetencies: false,
+    const phase1 = (extra) => base(Object.assign({plancards: [], competencycards: [], hasplancards: false, hascompetencies: false,
         totalplans: 2, totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true,
-        favouritesenabled: true});
+        favouritesenabled: true}, extra));
     const b = mount({favouritesenabled: true});
     b.respond(0, phase1());
     await settle();
@@ -202,7 +193,7 @@ async function retryRebuildsTheBlock() {
     check('retry: both lists are empty while the retry fetches', allIds(b.c, 'plan').length === 0 && allIds(b.c, 'competency').length === 0,
         [allIds(b.c, 'plan'), allIds(b.c, 'competency')]);
     check('retry: the retry asks for the favourites first', b.call(3) && b.call(3).args.favouritesonly === true, b.call(3) && b.call(3).args);
-    b.respond(3, phase1());
+    b.respond(3, phase1({plancounts: noReview}));
     await settle();
     check('retry: the retry then fetches the rest', b.ncalls() === 5, b.ncalls());
     if (b.ncalls() === 5) {
@@ -230,7 +221,7 @@ async function retryWithAllFavourites() {
     b.c.querySelector('.dims-error-retry').click();
     await settle();
     b.respond(2, base({plancards: [card(1, 'Alpha', {isfavourite: true})], competencycards: [card(11, 'C', {isfavourite: true})],
-        totalplans: 1, totalcompetencies: 1, favouritesenabled: true}));
+        totalplans: 1, totalcompetencies: 1, plancounts: noReview, favouritesenabled: true}));
     await settle();
     check('retry: a retry whose items are all favourites opens without the favourites filter', favChecked(b.c, 'plan') === 'false', favChecked(b.c, 'plan'));
 }
@@ -239,8 +230,8 @@ async function retryAfterASearchEvent() {
     // Plans have no favourite, competencies do: only the plans are fetched in full, and the
     // favourite competency of phase 1 must still render although a search event ran during the fetch.
     const b = mount({favouritesenabled: true});
-    const phase1 = () => base({plancards: [], competencycards: [card(11, 'Comp one', {isfavourite: true})], hasplancards: false,
-        totalplans: 2, totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true});
+    const phase1 = (extra) => base(Object.assign({plancards: [], competencycards: [card(11, 'Comp one', {isfavourite: true})], hasplancards: false,
+        totalplans: 2, totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true}, extra));
     b.respond(0, phase1());
     await settle();
     b.respond(1, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], totalplans: 2, favouritesenabled: true}));
@@ -249,10 +240,11 @@ async function retryAfterASearchEvent() {
     await settle();
     b.fail(2);
     await settle();
-    b.c.querySelector('.dims-error-retry').click();
+    // Typed just before the retry, the search event runs while its request is on its way.
     typeSearch(b.c, '');
+    retry(b.c);
     await sleep(200);
-    b.respond(3, phase1());
+    b.respond(3, phase1({plancounts: noReview}));
     await settle();
     check('retry: only the plans have no favourite, so only the plan group is fetched', b.ncalls() === 5 && b.call(4).args.loadgroup === 'plan', b.call(4) && b.call(4).args);
     if (b.ncalls() === 5) {
@@ -283,7 +275,7 @@ async function retryDropsAStaleBucket() {
     check('retry: a bucket response of the replaced session is dropped', allIds(b.c, 'plan').length === 0 && !busy(b.c), [allIds(b.c, 'plan'), busy(b.c)]);
     b.respond(3, base({plancards: [card(1, 'Alpha', {isfavourite: true}), card(2, 'Beta')],
         competencycards: [card(11, 'C', {isfavourite: true}), card(12, 'D')], totalplans: 2, totalcompetencies: 2,
-        favouritesenabled: true}));
+        plancounts: noReview, favouritesenabled: true}));
     await settle();
     check('retry: the new session shows its own plans', JSON.stringify(ids(b.c, 'plan')) === '[1,2]', ids(b.c, 'plan'));
     check('retry: the new session opens on Active', checked(b.c) === 'active', checked(b.c));
@@ -315,24 +307,21 @@ async function bucketLoading() {
         plancards: [card(1, 'Alpha', {tag1: '2024'}), card(2, 'Beta', {tag1: '2025'})],
         competencycards: [card(11, 'Comp one'), card(12, 'Comp two')], totalplans: 2, totalcompetencies: 2}));
     await settle();
-    await sleep(700);
-    const regionBefore = b.c.querySelector('[data-results-status]').textContent;
-    check('bucket loading: precondition: the plans and their tag pills', JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && tagPills(b.c) === 3,
-        [ids(b.c, 'plan'), tagPills(b.c)]);
+    check('bucket loading: precondition: the plans and their tag pills', JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && tagPills(b.c) === 3
+        && count(b.c, 'plan') === 2, [ids(b.c, 'plan'), tagPills(b.c), count(b.c, 'plan')]);
     pill(b.c, 'review').click();
     await settle();
     check('bucket loading: the skeleton alone while the bucket loads', skel(b.c) === 2 && allIds(b.c, 'plan').length === 0, [skel(b.c), allIds(b.c, 'plan')]);
     check('bucket loading: no tag pills of the bucket left', tagPills(b.c) === 0, tagPills(b.c));
     check('bucket loading: the loading pill is checked and busy', busy(b.c) === 'review' && checked(b.c) === 'review', [busy(b.c), checked(b.c)]);
+    check('bucket loading: the bar gives no count of plans while the bucket loads', count(b.c, 'plan') === null
+        && drawn(b.c, 'plan') && count(b.c, 'competency') === 2, [count(b.c, 'plan'), count(b.c, 'competency')]);
     typeSearch(b.c, 'comp');
     await sleep(200);
     await settle();
     check('bucket loading: a search while loading keeps the skeleton', skel(b.c) === 2 && allIds(b.c, 'plan').length === 0,
         [skel(b.c), skelAll(b.c), allIds(b.c, 'plan')]);
     check('bucket loading: a search while loading draws no tag pills of the bucket left', tagPills(b.c) === 0, tagPills(b.c));
-    await sleep(700);
-    check('bucket loading: the competencies found while loading are not announced beside "no plans"',
-        b.c.querySelector('[data-results-status]').textContent === regionBefore, region(b.c));
     check('bucket loading: a search while loading filters the competencies', JSON.stringify(ids(b.c, 'competency')) === '[11,12]', ids(b.c, 'competency'));
     typeSearch(b.c, 'zzz');
     await sleep(200);
@@ -340,9 +329,8 @@ async function bucketLoading() {
     check('bucket loading: a search matching nothing while loading shows no empty-state line for the plans', !sectionSays(b.c, 'plan')
         && !vis(b.c.querySelector('.dims-empty-state')), empty(b.c));
     check('bucket loading: control: the competencies, all there, say that nothing matched', sectionSays(b.c, 'competency'), empty(b.c));
-    await sleep(700);
-    const regionDuring = b.c.querySelector('[data-results-status]').textContent;
-    check('bucket loading: nothing is announced while loading', regionDuring === regionBefore, [regionBefore, regionDuring]);
+    check('bucket loading: a search while loading leaves the plans uncounted', count(b.c, 'plan') === null
+        && count(b.c, 'competency') === 0, [count(b.c, 'plan'), count(b.c, 'competency')]);
     typeSearch(b.c, '');
     await sleep(200);
     await settle();
@@ -352,9 +340,8 @@ async function bucketLoading() {
     check('bucket loading: the landed bucket shows its cards', JSON.stringify(ids(b.c, 'plan')) === '[21,22]' && skelAll(b.c) === 0,
         [ids(b.c, 'plan'), skelAll(b.c)]);
     check('bucket loading: the landed bucket draws its own tag pills', tagPills(b.c) === 2, tagPills(b.c));
-    await sleep(700);
-    check('bucket loading: the landed bucket is announced', b.c.querySelector('[data-results-status]').textContent === 'P=2 C=2',
-        b.c.querySelector('[data-results-status]').textContent);
+    check('bucket loading: the landed bucket is counted', count(b.c, 'plan') === 2 && count(b.c, 'competency') === 2,
+        [count(b.c, 'plan'), count(b.c, 'competency')]);
     pill(b.c, 'complete').click();
     await settle();
     typeSearch(b.c, 'rev');
@@ -366,64 +353,17 @@ async function bucketLoading() {
         [ids(b.c, 'plan'), skelAll(b.c)]);
     check('bucket loading: a failed switch checks the bucket left and shows the error', checked(b.c) === 'review' && errorShown(b.c), [checked(b.c), errorShown(b.c)]);
     check('bucket loading: a failed switch hides the loading line', !loading(b.c), loading(b.c));
-}
 
-async function statusKeys() {
-    const b = mount();
-    b.respond(0, base({plancounts: {active: 2, review: 1, complete: 1}, plancards: [card(1, 'Alpha'), card(2, 'Beta')],
+    // No plan and no competency to show meanwhile.
+    const n = mount();
+    n.respond(0, base({plancounts: {active: 2, review: 1, complete: 0}, plancards: [card(1, 'Alpha'), card(2, 'Beta')],
         competencycards: [], totalplans: 2}));
     await settle();
-    pill(b.c, 'active').focus();
-    key('ArrowRight');
+    pill(n.c, 'review').click();
     await settle();
-    check('status keys: an arrow key checks the next bucket and loads it', focused() === 'review' && checked(b.c) === 'review' && busy(b.c) === 'review',
-        [focused(), checked(b.c), busy(b.c)]);
-    key('ArrowRight');
-    await settle();
-    check('status keys: ArrowRight does nothing while a bucket loads', focused() === 'review', focused());
-    key('End');
-    await settle();
-    check('status keys: End does nothing while a bucket loads', focused() === 'review', focused());
-    key('ArrowLeft');
-    await settle();
-    check('status keys: ArrowLeft does nothing while a bucket loads', focused() === 'review', focused());
-    b.respond(1, base({planstatus: 'review', plancards: [card(21, 'Rev')], totalplans: 1}));
-    await settle();
-    check('status keys: once landed, focus is on the checked pill', focused() === 'review' && checked(b.c) === 'review' && !busy(b.c),
-        [focused(), checked(b.c), busy(b.c)]);
-    key('ArrowRight');
-    await settle();
-    check('status keys: the arrow keys work again once landed', focused() === 'complete' && busy(b.c) === 'complete', [focused(), busy(b.c)]);
-    // A pointer click on another pill while "complete" loads: ignored, and focus lands on the checked pill.
-    pill(b.c, 'active').focus();
-    pill(b.c, 'active').click();
-    await settle();
-    check('status keys: a click on another pill is ignored while a bucket loads', checked(b.c) === 'complete' && busy(b.c) === 'complete', [checked(b.c), busy(b.c)]);
-    b.respond(2, base({planstatus: 'complete', plancards: [card(41, 'Done')], totalplans: 1}));
-    await settle();
-    check('status keys: after an ignored click, focus lands on the checked pill', focused() === 'complete' && checked(b.c) === 'complete',
-        [focused(), checked(b.c)]);
-    key('Home');
-    await settle();
-    check('status keys: Home checks the kept Active bucket', focused() === 'active' && checked(b.c) === 'active',
-        [focused(), checked(b.c)]);
+    check('bucket loading: with no competency either, the block does not say it is empty while the bucket loads', skel(n.c) > 0
+        && empty(n.c) === '', [skel(n.c), empty(n.c)]);
 }
-
-async function statusKeysAfterAFailure() {
-    const b = mount();
-    b.respond(0, base({plancounts: {active: 2, review: 1, complete: 0}, plancards: [card(1, 'Alpha'), card(2, 'Beta')],
-        competencycards: [], totalplans: 2}));
-    await settle();
-    pill(b.c, 'active').focus();
-    key('ArrowRight');
-    await settle();
-    check('bucket loading: with no competency either, the block does not say it is empty while the bucket loads', skel(b.c) > 0
-        && empty(b.c) === '', [skel(b.c), empty(b.c)]);
-    b.fail(1);
-    await settle();
-    check('status keys: after a failed switch, focus is back on the checked pill', focused() === 'active' && checked(b.c) === 'active', [focused(), checked(b.c)]);
-}
-
 
 async function basics() {
     // Favourites first: the ghost card loads the rest of the plans.
@@ -454,9 +394,9 @@ async function basics() {
     t.c.querySelector('[data-filter-field="plan_tag1"][data-filter-value="x"]').click();
     await settle();
     check('tag filter: a tag pill filters the plans', JSON.stringify(ids(t.c, 'plan')) === '[1]', ids(t.c, 'plan'));
-    const clear = t.c.querySelector('.dims-clear-filters-btn[data-clear-type="plan"]');
-    check('tag filter: the clear button shows', vis(clear), clear && clear.style.display);
-    clear.click();
+    check('tag filter: the tag in force makes a chip', JSON.stringify(chipWords(t.c, 'plan')) === '["x"]' && count(t.c, 'plan') === 1,
+        [chipWords(t.c, 'plan'), count(t.c, 'plan')]);
+    t.c.querySelector('[data-clear-filters="plan"]').click();
     await settle();
     check('tag filter: clearing shows every plan', JSON.stringify(ids(t.c, 'plan')) === '[1,2]', ids(t.c, 'plan'));
 
@@ -487,9 +427,8 @@ async function basics() {
     await settle();
     check('search loads the rest: the search results', JSON.stringify(ids(s.c, 'competency')) === '[11,12]' && JSON.stringify(ids(s.c, 'plan')) === '[]',
         [ids(s.c, 'competency'), ids(s.c, 'plan')]);
-    await sleep(700);
-    check('search loads the rest: the results are announced', s.c.querySelector('[data-results-status]').textContent === 'P=0 C=2',
-        s.c.querySelector('[data-results-status]').textContent);
+    check('search loads the rest: the results are counted', count(s.c, 'plan') === 0 && count(s.c, 'competency') === 2,
+        [count(s.c, 'plan'), count(s.c, 'competency')]);
 }
 
 const competencyFavouritesOnly = () => base({plancards: [card(1, 'Alpha', {isfavourite: true})],
@@ -551,98 +490,107 @@ const searchWhole = () => base({plancards: [card(1, 'Alpha', {isfavourite: true}
     favouritesenabled: true});
 
 async function searchAtLoad() {
-    // Retry while the input holds a search term.
+    // A retry while the bars hold a text already searched, whose fetch of the rest failed.
     const b = mount({favouritesenabled: true});
-    b.fail(0);
+    b.respond(0, searchFavouritesOnly());
     await settle();
-    typeSearch(b.c, 'beta');
+    typeSearch(b.c, 'beta'); // Call 1.
     await sleep(200);
     await settle();
-    b.c.querySelector('.dims-error-retry').click(); // Call 1.
+    b.fail(1);
     await settle();
-    b.respond(1, searchFavouritesOnly());
+    check('search at load: precondition: the search is in force when the retry is offered', errorShown(b.c) && b.ncalls() === 2
+        && searchField(b.c, 'plan').value === 'beta', [errorShown(b.c), b.ncalls()]);
+    retry(b.c); // Call 2.
     await settle();
-    check('search at load: a retry under a search fetches the rest', b.ncalls() === 3 && b.call(2).args.loadgroup === ''
-        && b.call(2).args.favouritesonly === false, b.ncalls() === 3 ? b.call(2).args : b.ncalls());
-    if (b.ncalls() === 3) {
-        b.respond(2, searchWhole());
+    b.respond(2, searchFavouritesOnly());
+    await settle();
+    check('search at load: a retry under a search fetches the rest', b.ncalls() === 4 && b.call(3).args.loadgroup === ''
+        && b.call(3).args.favouritesonly === false, b.ncalls() === 4 ? b.call(3).args : b.ncalls());
+    if (b.ncalls() === 4) {
+        b.respond(3, searchWhole());
         await settle();
     }
     check('search at load: a retry under a search leaves the favourites filter off', favChecked(b.c, 'plan') === 'false'
         && favChecked(b.c, 'competency') === 'false', [favChecked(b.c, 'plan'), favChecked(b.c, 'competency')]);
     check('search at load: a retry under a search finds the non-favourites', JSON.stringify(ids(b.c, 'plan')) === '[2]'
         && JSON.stringify(ids(b.c, 'competency')) === '[12]', [ids(b.c, 'plan'), ids(b.c, 'competency')]);
+    check('search at load: the bars drawn again hold the text', searchField(b.c, 'plan').value === 'beta'
+        && searchField(b.c, 'competency').value === 'beta', [searchField(b.c, 'plan').value, searchField(b.c, 'competency').value]);
 
-    // A value the browser put back in the input before init.
-    const r = mount({favouritesenabled: true}, 'beta');
-    check('search at load: a value put back in the input shows the eraser', !r.c.querySelector('.dims-line-eraser').hidden,
-        r.c.querySelector('.dims-line-eraser').hidden);
-    r.respond(0, searchFavouritesOnly());
+    // A block whose load of the rest of the competencies failed, both sections under their star.
+    const failedRest = async () => {
+        const m = mount({favouritesenabled: true});
+        m.respond(0, searchFavouritesOnly());
+        await settle();
+        showAll(m.c, 'competency'); // Call 1.
+        await settle();
+        m.fail(1);
+        await settle();
+        return m;
+    };
+
+    // A text typed just before the retry, whose answer lands before the typing rests.
+    const r = await failedRest();
+    typeSearch(r.c, 'beta');
+    retry(r.c); // Call 2.
+    r.respond(2, searchFavouritesOnly());
     await settle();
-    check('search at load: a value put back in the input fetches the rest', r.ncalls() === 2 && r.call(1).args.loadgroup === '', r.ncalls());
-    if (r.ncalls() === 2) {
-        r.respond(1, searchWhole());
+    check('search at load: a text not searched yet fetches the rest', r.ncalls() === 4 && r.call(3).args.loadgroup === '', r.ncalls());
+    if (r.ncalls() === 4) {
+        r.respond(3, searchWhole());
         await settle();
     }
-    check('search at load: a value put back in the input filters every card', JSON.stringify(ids(r.c, 'plan')) === '[2]'
+    check('search at load: a text not searched yet filters every card', JSON.stringify(ids(r.c, 'plan')) === '[2]'
         && JSON.stringify(ids(r.c, 'competency')) === '[12]', [ids(r.c, 'plan'), ids(r.c, 'competency')]);
-
-    // A search typed while the first request is still on its way.
-    const e = mount({favouritesenabled: true});
-    typeSearch(e.c, 'beta');
     await sleep(200);
-    e.respond(0, searchFavouritesOnly());
     await settle();
-    check('search at load: a search typed during the first fetch fetches the rest', e.ncalls() === 2 && e.call(1).args.loadgroup === '', e.ncalls());
-    if (e.ncalls() === 2) {
-        e.respond(1, searchWhole());
+    check('search at load: the typing resting afterwards asks for nothing more', r.ncalls() === 4, r.ncalls());
+
+    // The same text, the typing resting while the first request is still on its way.
+    const e = await failedRest();
+    typeSearch(e.c, 'beta');
+    retry(e.c); // Call 2.
+    await sleep(200);
+    e.respond(2, searchFavouritesOnly());
+    await settle();
+    check('search at load: a search run during the first fetch fetches the rest', e.ncalls() === 4 && e.call(3).args.loadgroup === '', e.ncalls());
+    if (e.ncalls() === 4) {
+        e.respond(3, searchWhole());
         await settle();
     }
-    check('search at load: a search typed during the first fetch filters every card', JSON.stringify(ids(e.c, 'plan')) === '[2]'
+    check('search at load: a search run during the first fetch filters every card', JSON.stringify(ids(e.c, 'plan')) === '[2]'
         && JSON.stringify(ids(e.c, 'competency')) === '[12]', [ids(e.c, 'plan'), ids(e.c, 'competency')]);
 
     // Control: with no search term the retry still opens under the favourites filter, phase 1 only.
-    const n = mount({favouritesenabled: true});
-    n.fail(0);
+    const n = await failedRest();
+    retry(n.c); // Call 2.
     await settle();
-    n.c.querySelector('.dims-error-retry').click(); // Call 1.
+    n.respond(2, searchFavouritesOnly());
     await settle();
-    n.respond(1, searchFavouritesOnly());
-    await settle();
-    check('search at load: control: with no search, the favourites-first view is kept', n.ncalls() === 2 && favChecked(n.c, 'plan') === 'true'
+    check('search at load: control: with no search, the favourites-first view is kept', n.ncalls() === 3 && favChecked(n.c, 'plan') === 'true'
         && JSON.stringify(ids(n.c, 'plan')) === '[1]', [n.ncalls(), favChecked(n.c, 'plan'), ids(n.c, 'plan')]);
 }
 
 async function beforeTheFirstDataset() {
-    // A search typed before the first dataset lands.
+    // The bars come with the dataset, so the one search that can run before it was typed just before a retry.
     const b = mount();
-    typeSearch(b.c, 'x');
+    b.respond(0, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2}));
+    await settle();
+    pill(b.c, 'review').click(); // Call 1.
+    await settle();
+    b.fail(1);
+    await settle();
+    typeSearch(b.c, 'zzz');
+    retry(b.c); // Call 2.
     await sleep(200);
     await settle();
     check('before the first dataset: a search shows no empty-state line', empty(b.c) === '' && loading(b.c), [empty(b.c), loading(b.c)]);
-    await sleep(700);
-    check('before the first dataset: a search announces nothing', region(b.c) === '', region(b.c));
-    b.respond(0, base({hasactiveplans: false, hasplancards: false, hascompetencies: false,
+    check('before the first dataset: a search draws no bar', !drawn(b.c, 'plan') && !drawn(b.c, 'competency'), 1);
+    b.respond(2, base({hasactiveplans: false, hasplancards: false, hascompetencies: false,
         plancounts: {active: 0, review: 0, complete: 0}}));
     await settle();
     check('before the first dataset: control: the empty-state line once the dataset lands', empty(b.c) === 'NOACTIVE', empty(b.c));
-    await sleep(700);
-    check('before the first dataset: control: the announcement once the dataset lands', region(b.c) === 'NONEFOUND', region(b.c));
-
-    // The retry window behaves the same.
-    const r = mount();
-    r.respond(0, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2}));
-    await settle();
-    pill(r.c, 'review').click(); // Call 1.
-    await settle();
-    r.fail(1);
-    await settle();
-    r.c.querySelector('.dims-error-retry').click(); // Call 2.
-    await settle();
-    typeSearch(r.c, 'zzz');
-    await sleep(200);
-    await settle();
-    check('before the first dataset: a search while the retry loads shows no empty-state line', empty(r.c) === '', empty(r.c));
 }
 
 async function retryFocus() {
@@ -650,7 +598,7 @@ async function retryFocus() {
     b.fail(0);
     await settle();
     const retry = b.c.querySelector('.dims-error-retry');
-    // A field outside the block: the lines, and their search fields, are hidden until a dataset lands.
+    // A field outside the block: the bars, and their search fields, come with the first dataset.
     const input = document.createElement('input');
     b.c.parentNode.appendChild(input);
     // Control: a retry activated while focus is elsewhere leaves focus alone.
@@ -691,9 +639,8 @@ async function failedSwitchKeepsFilters() {
     t.fail(1);
     await settle();
     const x = t.c.querySelector('[data-filter-field="plan_tag1"][data-filter-value="x"]');
-    const clearBtn = t.c.querySelector('.dims-clear-filters-btn[data-clear-type="plan"]');
     check('failed switch keeps filters: the tag filter holds after a failed switch', JSON.stringify(ids(t.c, 'plan')) === '[1]' && x && x.getAttribute('aria-checked') === 'true'
-        && vis(clearBtn), [ids(t.c, 'plan'), x && x.getAttribute('aria-checked'), clearBtn && clearBtn.style.display]);
+        && chipWords(t.c, 'plan').length === 1, [ids(t.c, 'plan'), x && x.getAttribute('aria-checked'), chipWords(t.c, 'plan')]);
     // Control: a switch that succeeds starts the new bucket unfiltered.
     pill(t.c, 'review').click(); // Call 2.
     await settle();
@@ -719,24 +666,22 @@ async function failedSwitchKeepsFilters() {
         && JSON.stringify(ids(f.c, 'plan')) === '[1]', [favChecked(f.c, 'plan'), ids(f.c, 'plan')]);
 }
 
-async function announcementPerBlock() {
+async function twoBlocks() {
+    // Two blocks on one page searching at once: each has its own debounce.
     const data = () => base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2});
     const a = mount();
     a.respond(0, data());
-    await settle();
-    await sleep(700);
     const b = mount();
     b.respond(0, data());
     await settle();
-    await sleep(700);
-    check('announcement per block: precondition: both blocks announced their load', region(a.c) === 'P=2 C=0' && region(b.c) === 'P=2 C=0',
-        [region(a.c), region(b.c)]);
+    check('two blocks: precondition: both show every plan', count(a.c, 'plan') === 2 && count(b.c, 'plan') === 2,
+        [count(a.c, 'plan'), count(b.c, 'plan')]);
     typeSearch(a.c, 'alpha');
     typeSearch(b.c, 'beta');
     await sleep(200);
     await settle();
-    await sleep(700);
-    check('announcement per block: two blocks searching at once both announce', region(a.c) === 'P=1 C=0' && region(b.c) === 'P=1 C=0', [region(a.c), region(b.c)]);
+    check('two blocks: both searches run, each over its own cards', JSON.stringify(ids(a.c, 'plan')) === '[1]'
+        && JSON.stringify(ids(b.c, 'plan')) === '[2]', [ids(a.c, 'plan'), ids(b.c, 'plan')]);
 }
 
 async function activePill() {
@@ -759,8 +704,8 @@ async function activePill() {
     const activePill = pill(b.c, 'active');
     check('active pill: the Active pill is offered although its count is 0', !!activePill, !!activePill);
     check('active pill: the Active pill carries no zero count',
-        !!activePill && !activePill.querySelector('.dims-filter-count'),
-        activePill && activePill.innerHTML);
+        !!activePill && counted(activePill) === null && counted(pill(b.c, 'review')) === 1,
+        activePill && activePill.outerHTML);
 }
 
 async function competencyLoadAsksActive() {
@@ -821,39 +766,6 @@ async function keptActiveList() {
         !!b.c.querySelector('.dims-ghost-card[data-ghost-type="plan"]'));
 }
 
-async function quotedTagValue() {
-    // A tag value holding a double quote must not break the CSS selector captureFocusKey() builds
-    // to find its pill again after a rebuild. The clear-filters button for 'plan' triggers a full
-    // filter-bar rebuild (both types) without touching the competency tag filter under test.
-    const fs = {plan: {}, competency: {tag1enabled: true, tag1displaymode: 'tabs'}};
-    const b = mount({filtersettings: fs});
-    b.respond(0, base({filtersettings: fs, plancounts: {active: 1, review: 1, complete: 0}, hasactiveplans: true,
-        plancards: [card(1, 'P1')], totalplans: 1,
-        competencycards: [card(11, 'C1', {tag1: 'A"B'}), card(12, 'C2', {tag1: 'Normal'})], totalcompetencies: 2}));
-    await settle();
-    const quotePill = Array.from(b.c.querySelectorAll('[data-filter-field="competency_tag1"]'))
-        .find((el) => el.dataset.filterValue === 'A"B');
-    check('quoted tag value: precondition: a tag pill with a quoted value is drawn', !!quotePill, !!quotePill);
-    quotePill.click();
-    await settle();
-    check('quoted tag value: precondition: its filter is applied', JSON.stringify(ids(b.c, 'competency')) === '[11]',
-        ids(b.c, 'competency'));
-    // The pill lives in the competencies' Filters panel, which must be open for it to hold the focus.
-    b.c.querySelector('[data-line-type="competency"] [data-action="dims-filters-toggle"]').click();
-    quotePill.focus();
-    check('quoted tag value: precondition: the pill holds the focus', document.activeElement === quotePill,
-        document.activeElement && document.activeElement.className);
-    b.c.querySelector('.dims-clear-filters-btn[data-clear-type="plan"]').click();
-    await settle();
-    const focusedPill = document.activeElement;
-    check('quoted tag value: focus returns to the pill after a rebuild',
-        !!focusedPill && !!focusedPill.dataset && focusedPill.dataset.filterField === 'competency_tag1'
-            && focusedPill.dataset.filterValue === 'A"B',
-        focusedPill && focusedPill.dataset ? focusedPill.dataset.filterValue : (focusedPill && focusedPill.className));
-    check('quoted tag value: the filter still holds after the rebuild',
-        JSON.stringify(ids(b.c, 'competency')) === '[11]', ids(b.c, 'competency'));
-}
-
 async function noResultWording() {
     // A search that hides every card must read differently from a dataset with no cards at all.
     const b = mount();
@@ -862,8 +774,8 @@ async function noResultWording() {
     typeSearch(b.c, 'zzz');
     await sleep(200);
     await settle();
-    check('no-result wording: a search hiding every card reads resultsnonefound',
-        empty(b.c) === L.resultsnonefound, empty(b.c));
+    check('no-result wording: a search hiding every card says that nothing matched',
+        empty(b.c) === 'NONEFOUND', empty(b.c));
 
     // Control: a genuinely empty dataset still reads nocompetencies.
     const n = mount();
@@ -876,30 +788,10 @@ async function noResultWording() {
         !sectionSays(n.c, 'plan') && !sectionSays(n.c, 'competency'), 1);
 }
 
-function readSource(file) {
-    return new Promise((resolve) => {
-        const xhr = new XMLHttpRequest();
-        xhr.open('GET', window.srcBase + file);
-        xhr.onload = () => resolve(xhr.responseText);
-        xhr.onerror = () => resolve(null);
-        xhr.send();
-    });
-}
-
-async function sourceDocblock() {
-    // The file docblock of filter_tabs_nav.js carries no attribution, and its feature list keeps a lead-in.
-    const src = await readSource('filter_tabs_nav.js');
-    check('source docblock: precondition: filter_tabs_nav.js is read', typeof src === 'string' && src.length > 1000, src && src.length);
-    const doc = (src || '').slice(0, (src || '').indexOf('*/'));
-    check('source docblock: no attribution in filter_tabs_nav.js',
-        !/adapted from/i.test(doc) && !/apple|macbook/i.test(src || ''), doc);
-    check('source docblock: the feature list keeps its lead-in', /\n \* Provides:\n \* - Smooth horizontal scroll/.test(doc), doc);
-}
-
 async function activeLoadingText() {
     // The block opens on Completed; the Active bucket is fetched the first time it is picked.
     const b = mount();
-    b.respond(0, base({planstatus: 'complete', plancounts: {active: 2, review: 1, complete: 1}, hasactiveplans: true,
+    b.respond(0, base({planstatus: 'complete', plancounts: {active: 0, review: 1, complete: 1}, hasactiveplans: true,
         plancards: [card(41, 'Done')], competencycards: [], totalplans: 1}));
     await settle();
     check('loading line: precondition: opened on Completed', checked(b.c) === 'complete' && !loading(b.c), [checked(b.c), loading(b.c)]);
@@ -924,7 +816,7 @@ async function activeLoadingText() {
     const labels = Object.assign({}, L);
     delete labels.statusloadingactive;
     const f = mount({labels: labels});
-    f.respond(0, base({planstatus: 'complete', plancounts: {active: 2, review: 1, complete: 1}, hasactiveplans: true,
+    f.respond(0, base({planstatus: 'complete', plancounts: {active: 0, review: 1, complete: 1}, hasactiveplans: true,
         plancards: [card(41, 'Done')], competencycards: [], totalplans: 1}));
     await settle();
     pill(f.c, 'active').click(); // Call 1.
@@ -969,7 +861,7 @@ async function failedSwitchUnderASearch() {
     check('failed switch under a search: the search finds the non-favourite plan', JSON.stringify(ids(b.c, 'plan')) === '[2]'
         && !b.c.querySelector('.dims-ghost-card[data-ghost-type="plan"]'), [ids(b.c, 'plan'), favChecked(b.c, 'plan')]);
 
-    // Control: a search typed before the switch, then the favourites pill picked over its results;
+    // Control: a search typed before the switch, then the star pressed over its results;
     // a failed switch returns to exactly that, with no request.
     const c = mount({favouritesenabled: true});
     c.respond(0, activeFavouritesOnly());
@@ -1075,7 +967,7 @@ async function sharedMetadata() {
         [!!pill(r.c, 'active'), errorShown(r.c)]);
     r.c.querySelector('.dims-error-retry').click(); // Call 2.
     await settle();
-    r.respond(2, base({planstatus: 'review', plancounts: counts, hasactiveplans: true,
+    r.respond(2, base({planstatus: 'review', plancounts: {active: 0, review: 1, complete: 0}, hasactiveplans: true,
         plancards: [card(21, 'Rev')], competencycards: [], hascompetencies: false, totalplans: 1}));
     await settle();
     check('shared metadata: a first response turning hasactiveplans on draws the Active pill', !!pill(r.c, 'active')
@@ -1084,10 +976,7 @@ async function sharedMetadata() {
 
 const ghostPlan = (c) => !!c.querySelector('.dims-ghost-card[data-ghost-type="plan"]');
 // The stars drawn, and so the favourites filters the learner can see and undo.
-const favPills = (c) => Array.from(c.querySelectorAll('[data-fav-star]')).filter((b) => !b.hidden).length;
-// Whether a section's favourites filter is on, read off its star whether or not the star is drawn:
-// a filter on under a hidden star hides cards with nothing on screen to undo it.
-const favOn = (c, type) => star(c, type).getAttribute('aria-pressed') === 'true';
+const favPills = (c) => c.querySelectorAll('[data-fav-star]').length;
 const reviewBucket = (favouritesenabled) => base({favouritesenabled: favouritesenabled, planstatus: 'review',
     plancounts: {active: 2, review: 1, complete: 0}, plancards: [card(21, 'Rev')], totalplans: 1});
 // With favourites disabled the server marks no card a favourite.
@@ -1181,8 +1070,8 @@ async function favouritesDisabled() {
         && JSON.stringify(ids(b.c, 'plan')) === '[21]', [checked(b.c), ids(b.c, 'plan')]);
     pill(b.c, 'active').click();
     await settle();
-    check('favourites disabled: back on Active, no favourites filter is left on', favPills(b.c) === 0 && !ghostPlan(b.c)
-        && !favOn(b.c, 'plan'), [favPills(b.c), ghostPlan(b.c), favOn(b.c, 'plan')]);
+    check('favourites disabled: back on Active, no favourites filter is left on', favPills(b.c) === 0 && !ghostPlan(b.c),
+        [favPills(b.c), ghostPlan(b.c)]);
     check('favourites disabled: back on Active while that fetch is pending, no second request', b.ncalls() === 3 && loading(b.c),
         [b.ncalls(), loading(b.c)]);
     if (args) {
@@ -1205,8 +1094,8 @@ async function favouritesDisabled() {
     const gargs = g.ncalls() === 3 ? g.call(2).args : null;
     check('favourites disabled: a group response disabling them fetches the plans they left out', !!gargs && gargs.loadgroup === 'plan'
         && gargs.planstatus === 'active' && gargs.favouritesonly === false && loading(g.c), gargs || g.ncalls());
-    check('favourites disabled: a group response disabling them drops the plan favourites filter', favPills(g.c) === 0 && !ghostPlan(g.c)
-        && !favOn(g.c, 'plan'), [favPills(g.c), ghostPlan(g.c), favOn(g.c, 'plan')]);
+    check('favourites disabled: a group response disabling them drops the plan favourites filter', favPills(g.c) === 0 && !ghostPlan(g.c),
+        [favPills(g.c), ghostPlan(g.c)]);
     if (gargs) {
         g.respond(2, activeWholeFavouritesOff());
         await settle();
@@ -1267,8 +1156,8 @@ async function favouritesDisabled() {
     d.fail(1);
     await settle();
     check('favourites disabled: a failed switch comes back to the whole Active list, no favourites filter', checked(d.c) === 'active'
-        && JSON.stringify(ids(d.c, 'plan')) === '[1,2]' && !favOn(d.c, 'plan') && errorShown(d.c),
-        [checked(d.c), ids(d.c, 'plan'), favOn(d.c, 'plan'), errorShown(d.c)]);
+        && JSON.stringify(ids(d.c, 'plan')) === '[1,2]' && favPills(d.c) === 0 && errorShown(d.c),
+        [checked(d.c), ids(d.c, 'plan'), favPills(d.c), errorShown(d.c)]);
 
     // Control: a bucket response keeping favourites enabled leaves phase 1 alone, with no request.
     const e = mount({favouritesenabled: true});
@@ -1360,8 +1249,6 @@ async function favouritesDisabledAndFailures() {
         && !loading(b.c) && b.ncalls() === 4, [ids(b.c, 'plan'), loading(b.c), b.ncalls()]);
 }
 
-// Put a marker in the results region, so a later announcement, or its absence, can be told apart.
-const markRegion = (c) => { c.querySelector('[data-results-status]').textContent = 'MARK'; };
 const threeBuckets = {active: 2, review: 1, complete: 1};
 
 async function pendingLoadHoldsNoResult() {
@@ -1376,29 +1263,23 @@ async function pendingLoadHoldsNoResult() {
     typeSearch(b.c, 'beta');
     await sleep(200);
     await settle();
-    await sleep(700);
-    await settle();
-    check('pending load holds no-result: control: on Review with nothing on its way, a search finding nothing says so and announces it',
-        empty(b.c) === 'NONEFOUND' && region(b.c) === 'NONEFOUND' && !loading(b.c) && b.ncalls() === 2,
-        [empty(b.c), region(b.c), loading(b.c), b.ncalls()]);
-    markRegion(b.c);
+    check('pending load holds no-result: control: on Review with nothing on its way, a search finding nothing says so and counts zero',
+        empty(b.c) === 'NONEFOUND' && count(b.c, 'plan') === 0 && !loading(b.c) && b.ncalls() === 2,
+        [empty(b.c), count(b.c, 'plan'), loading(b.c), b.ncalls()]);
     pill(b.c, 'active').click(); // Call 2.
     await settle();
     check('pending load holds no-result: back on Active under a search, plans on their way: the loading line, no no-result line', b.ncalls() === 3
         && !b.call(2).settled && b.call(2).args.loadgroup === 'plan' && !sectionSays(b.c, 'plan') && loading(b.c)
         && ids(b.c, 'plan').length === 0, [b.ncalls(), empty(b.c), loading(b.c), ids(b.c, 'plan')]);
-    await sleep(800);
-    await settle();
-    check('pending load holds no-result: back on Active under a search, plans on their way: no no-result announcement', region(b.c) === 'MARK',
-        region(b.c));
+    check('pending load holds no-result: back on Active under a search, plans on their way: no count', count(b.c, 'plan') === null
+        && drawn(b.c, 'plan'), count(b.c, 'plan'));
     if (b.ncalls() === 3) {
         b.respond(2, activeWhole());
         await settle();
     }
-    await sleep(800);
-    await settle();
-    check('pending load holds no-result: once the plans land, the result is shown and announced', JSON.stringify(ids(b.c, 'plan')) === '[2]'
-        && !sectionSays(b.c, 'plan') && !loading(b.c) && region(b.c) === 'P=1 C=0', [ids(b.c, 'plan'), empty(b.c), loading(b.c), region(b.c)]);
+    check('pending load holds no-result: once the plans land, the result is shown and counted', JSON.stringify(ids(b.c, 'plan')) === '[2]'
+        && !sectionSays(b.c, 'plan') && !loading(b.c) && count(b.c, 'plan') === 1 && count(b.c, 'competency') === 0,
+        [ids(b.c, 'plan'), empty(b.c), loading(b.c), count(b.c, 'plan'), count(b.c, 'competency')]);
     // Nothing is on its way any more: a search finding nothing says so at once.
     typeSearch(b.c, 'zzz');
     await sleep(200);
@@ -1415,16 +1296,13 @@ async function pendingLoadHoldsNoResult() {
     typeSearch(f.c, 'beta');
     await sleep(200);
     await settle();
-    markRegion(f.c);
     f.fail(1);
     await settle();
     check('pending load holds no-result: failed switch under a search, plans on their way: the loading line, no no-result line', f.ncalls() === 3
         && f.call(2).args.loadgroup === 'plan' && !sectionSays(f.c, 'plan') && loading(f.c) && errorShown(f.c),
         [f.ncalls(), empty(f.c), loading(f.c), errorShown(f.c)]);
-    await sleep(800);
-    await settle();
-    check('pending load holds no-result: failed switch under a search, plans on their way: no no-result announcement', region(f.c) === 'MARK',
-        region(f.c));
+    check('pending load holds no-result: failed switch under a search, plans on their way: no count', count(f.c, 'plan') === null
+        && drawn(f.c, 'plan'), count(f.c, 'plan'));
     // That fetch fails too: nothing is on its way, and no render follows, so the line is settled by the failure.
     if (f.ncalls() === 3) {
         f.fail(2);
@@ -1432,6 +1310,7 @@ async function pendingLoadHoldsNoResult() {
     }
     check('pending load holds no-result: the plans failing too settle the no-result line and hide the loading line', sectionSays(f.c, 'plan')
         && !loading(f.c) && errorShown(f.c) && f.ncalls() === 3, [empty(f.c), loading(f.c), errorShown(f.c), f.ncalls()]);
+    check('pending load holds no-result: the plans failing too settle the bar\'s count at zero', count(f.c, 'plan') === 0, count(f.c, 'plan'));
 
     // (c) Control: plans on their way for Active cannot change the Review grid, so its no-result line shows.
     const r = mount({favouritesenabled: true});
@@ -1447,11 +1326,9 @@ async function pendingLoadHoldsNoResult() {
     typeSearch(r.c, 'zzz');
     await sleep(200);
     await settle();
-    await sleep(800);
-    await settle();
-    check('pending load holds no-result: control: active plans on their way do not hold the Review no-result line or its announcement',
-        empty(r.c) === 'NONEFOUND' && region(r.c) === 'NONEFOUND' && loading(r.c) && r.ncalls() === 3,
-        [empty(r.c), region(r.c), loading(r.c), r.ncalls()]);
+    check('pending load holds no-result: control: active plans on their way do not hold the Review no-result line or its count',
+        empty(r.c) === 'NONEFOUND' && count(r.c, 'plan') === 0 && loading(r.c) && r.ncalls() === 3,
+        [empty(r.c), count(r.c, 'plan'), loading(r.c), r.ncalls()]);
 
     // (d) Competency cards on their way reach every bucket: they hold the line on Completed too.
     const k = mount({favouritesenabled: true});
@@ -1471,26 +1348,22 @@ async function pendingLoadHoldsNoResult() {
         && k.call(2).args.loadgroup === 'competency', k.ncalls() === 3 ? k.call(2).args : k.ncalls());
     pill(k.c, 'complete').click(); // Call 3.
     await settle();
-    markRegion(k.c);
     if (k.ncalls() === 4) {
         k.respond(3, base({favouritesenabled: true, planstatus: 'complete', plancounts: threeBuckets, plancards: [card(41, 'Done')],
             totalplans: 1}));
         await settle();
     }
-    await sleep(800);
-    await settle();
-    check('pending load holds no-result: competency cards on their way hold the no-result line and its announcement on Completed',
-        checked(k.c) === 'complete' && !sectionSays(k.c, 'competency') && loading(k.c) && region(k.c) === 'MARK' && k.ncalls() === 4,
-        [checked(k.c), empty(k.c), loading(k.c), region(k.c), k.ncalls()]);
+    check('pending load holds no-result: competency cards on their way hold the no-result line and the count on Completed',
+        checked(k.c) === 'complete' && !sectionSays(k.c, 'competency') && loading(k.c) && count(k.c, 'competency') === null && k.ncalls() === 4,
+        [checked(k.c), empty(k.c), loading(k.c), count(k.c, 'competency'), k.ncalls()]);
     if (k.ncalls() === 4) {
         k.respond(2, base({competencycards: [card(11, 'C', {isfavourite: true}), card(12, 'D')], totalcompetencies: 2,
             favouritesenabled: true}));
         await settle();
     }
-    await sleep(800);
-    await settle();
-    check('pending load holds no-result: once the competency cards land, the no-result line shows and is announced', sectionSays(k.c, 'competency')
-        && region(k.c) === 'NONEFOUND' && !loading(k.c), [empty(k.c), region(k.c), loading(k.c)]);
+    check('pending load holds no-result: once the competency cards land, the no-result line shows and the count is zero',
+        sectionSays(k.c, 'competency') && count(k.c, 'competency') === 0 && !loading(k.c),
+        [empty(k.c), count(k.c, 'competency'), loading(k.c)]);
 }
 
 async function oneLoadPerCardType() {
@@ -1632,7 +1505,7 @@ async function oneLoadPerCardType() {
 
 async function ghostCardHoldsNoResult() {
     // A tag filter hides every favourite plan while the favourites filter is on: the ghost card offers the
-    // rest, so neither the visible line nor the results announcement may claim that nothing matched.
+    // rest, so its section may not claim that nothing matched.
     const fs = {plan: {tag1enabled: true, tag1displaymode: 'tabs'}, competency: {}};
     const b = mount({favouritesenabled: true, filtersettings: fs});
     b.respond(0, base({filtersettings: fs, favouritesenabled: true, hasactiveplans: true, hascompetencies: false,
@@ -1640,28 +1513,24 @@ async function ghostCardHoldsNoResult() {
         plancards: [card(1, 'Alpha', {isfavourite: true, tag1: 'X'}), card(2, 'Beta', {isfavourite: false, tag1: 'Y'})],
         competencycards: [], totalplans: 3, hasnonfavouriteplans: true}));
     await settle();
-    await sleep(700);
     const yPill = Array.from(b.c.querySelectorAll('[data-filter-field="plan_tag1"]')).find((el) => el.dataset.filterValue === 'Y');
     check('ghost card holds no-result: precondition: the favourites filter is on with a ghost card', favChecked(b.c, 'plan') === 'true'
         && vis(b.c.querySelector('.dims-ghost-card')), [favChecked(b.c, 'plan'), !!b.c.querySelector('.dims-ghost-card')]);
     check('ghost card holds no-result: precondition: tag pill Y is drawn', !!yPill, !!yPill);
     yPill.click();
     await settle();
-    await sleep(700);
     check('ghost card holds no-result: precondition: the tag filter hides every card', JSON.stringify(ids(b.c, 'plan')) === '[]', ids(b.c, 'plan'));
     check('ghost card holds no-result: no visible no-result line while the ghost card offers more', empty(b.c) === '', empty(b.c));
-    check('ghost card holds no-result: no no-result announcement while the ghost card offers more', region(b.c) !== L.resultsnonefound,
-        region(b.c));
 
-    // Control: without favourites a search that hides every card is still announced as no result.
+    // Control: without favourites a search that hides every card still says that nothing matched.
     const n = mount();
     n.respond(0, base({hasactiveplans: true, plancards: [card(1, 'Alpha')], competencycards: [], totalplans: 1}));
     await settle();
     typeSearch(n.c, 'zzz');
+    await sleep(200);
     await settle();
-    await sleep(700);
-    check('ghost card holds no-result: control: without favourites, a search hiding every card is announced as no result', region(n.c) === L.resultsnonefound,
-        region(n.c));
+    check('ghost card holds no-result: control: without favourites, a search hiding every card says that nothing matched', empty(n.c) === 'NONEFOUND',
+        empty(n.c));
 }
 
 const whole = (id, name, extra) => card(id, name, Object.assign({whole: true, isfavourite: false}, extra || {}));
@@ -1860,18 +1729,16 @@ async function sectionResult() {
         && !vis(b.c.querySelector('.dims-empty-state')), empty(b.c));
 
     const clear = b.c.querySelector('[data-empty-clear="plan"]');
-    const field = b.c.querySelector('.dims-line-input[data-search-type="plan"]');
     typeSearchIn(b.c, 'competency', 'one');
     await sleep(200);
     await settle();
     clear.focus();
     clear.click();
     await settle();
-    check('section result: "Clear filters" brings every plan back', JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && field.value === ''
-        && !sectionSays(b.c, 'plan'), [ids(b.c, 'plan'), field.value]);
+    check('section result: "Clear filters" brings every plan back', JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && searchField(b.c, 'plan').value === ''
+        && !sectionSays(b.c, 'plan'), [ids(b.c, 'plan'), searchField(b.c, 'plan').value]);
     check('section result: "Clear filters" leaves the other section filtered', JSON.stringify(ids(b.c, 'competency')) === '[11]', ids(b.c, 'competency'));
-    check('section result: "Clear filters" takes the focus to the search, its suggestions closed', document.activeElement === field
-        && b.c.querySelector('[data-line-type="plan"] [data-region="dims-line-suggest"]').hidden, focused());
+    check('section result: "Clear filters" goes with its message and leaves the focus on the block', document.activeElement === b.c, focused());
 
     // The other section, on its own.
     typeSearchIn(b.c, 'competency', 'zzz');
@@ -1925,204 +1792,16 @@ async function trailLink() {
     window.removeEventListener('click', after);
 }
 
-const toolbarOf = (c, type) => c.querySelector('[data-region="dims-line-toolbar"][data-line-type="' + type + '"]');
-const chipWords = (c, type) => Array.from(toolbarOf(c, type).querySelectorAll('.dims-line-chip'))
-    .map((chip) => chip.lastChild.previousSibling.textContent);
-
-async function pressFold() {
-    // Too narrow for its controls, the line grows its search over them; folding it moves the page below.
-    const open = async () => {
-        const m = mount();
-        const bar = toolbarOf(m.c, 'plan').querySelector('[data-region="dims-line"]');
-        bar.style.cssText = 'display:flex;width:40px';
-        bar.querySelector('[data-region="dims-line-search"]').style.cssText = 'flex:none;width:300px';
-        m.respond(0, fullActive());
-        await settle();
-        m.field = m.c.querySelector('.dims-line-input[data-search-type="plan"]');
-        m.opener = bar.querySelector('[data-action="dims-search-open"]');
-        m.up = () => bar.classList.contains('dims-line--searching');
-        m.out = m.c.querySelector('[data-cards-type="plan"] li');
-        m.opener.click();
-        await settle();
-        return m;
-    };
-    const send = (target, type, init) => target.dispatchEvent(
-        new PointerEvent(type, Object.assign({bubbles: true, cancelable: true}, init || {})));
-    // A press as a browser sends it: down, the field loses the focus, up; the click is the scenario's.
-    const press = (m) => { send(m.out, 'pointerdown'); m.field.blur(); };
-
-    const b = await open();
-    check('press fold: precondition: the search is open over the line', b.up() && document.activeElement === b.field, b.up());
-    let seen = null;
-    b.out.addEventListener('click', () => { seen = b.up(); }, {once: true});
-    press(b);
-    check('press fold: the search stays while the press is down', b.up(), b.up());
-    send(b.out, 'pointerup');
-    await sleep(100);
-    check('press fold: a release waits for its click', b.up(), b.up());
-    send(b.out, 'click');
-    check('press fold: the click folds it, before its own handlers', !b.up() && seen === false, [b.up(), seen]);
-
-    const n = await open();
-    press(n);
-    send(n.out, 'pointerup');
-    await sleep(500);
-    check('press fold: a press with no click folds it soon after', !n.up(), n.up());
-
-    for (const type of ['contextmenu', 'pointercancel']) {
-        const e = await open();
-        press(e);
-        send(e.out, type);
-        check('press fold: ' + type + ' folds it at once', !e.up(), e.up());
-    }
-    const t = await open();
-    press(t);
-    document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true}));
-    check('press fold: Tab folds it at once', !t.up(), t.up());
-
-    // Control: without a press, the focus leaving folds it at once.
-    const k = await open();
-    k.field.blur();
-    check('press fold: control: the focus leaving by the keyboard folds it at once', !k.up(), k.up());
-
-    // Asked for again while a fold waits, the search stays.
-    const a = await open();
-    press(a);
-    send(a.out, 'pointerup');
-    a.field.focus();
-    a.field.dispatchEvent(new Event('input', {bubbles: true}));
-    await sleep(500);
-    check('press fold: opened again, a fold that waited is dropped', a.up(), a.up());
-}
-
-async function pressChip() {
-    // A press on a filter's chip leaves an open search: the fold it waits for paints the chips row between the
-    // press and the chip's handler. Both filters hold the same value, so their chips read alike.
-    const fs = {plan: {tag1enabled: true, tag1displaymode: 'tabs', tag2enabled: true, tag2displaymode: 'tabs'}, competency: {}};
-    for (const [at, kept] of [[0, 'plan_tag2'], [1, 'plan_tag1']]) {
-        const m = mount({filtersettings: fs});
-        const toolbar = toolbarOf(m.c, 'plan');
-        const bar = toolbar.querySelector('[data-region="dims-line"]');
-        bar.style.cssText = 'display:flex;width:40px';
-        bar.querySelector('[data-region="dims-line-search"]').style.cssText = 'flex:none;width:300px';
-        m.respond(0, base({filtersettings: fs, totalplans: 3, plancards: [card(1, 'Alpha', {tag1: 'X', tag2: 'X'}),
-            card(2, 'Alpine', {tag1: 'X', tag2: 'Y'}), card(3, 'Alto', {tag1: 'Y', tag2: 'X'})]}));
-        await settle();
-        const held = () => ['plan_tag1', 'plan_tag2'].filter((name) => Array.from(m.c.querySelectorAll(
-            '[data-filter-field="' + name + '"]')).some((el) => el.dataset.filterValue === 'X' && el.getAttribute('aria-checked') === 'true'));
-        for (const name of ['plan_tag1', 'plan_tag2']) {
-            Array.from(m.c.querySelectorAll('[data-filter-field="' + name + '"]')).find((el) => el.dataset.filterValue === 'X').click();
-            await settle();
-        }
-        bar.querySelector('[data-action="dims-search-open"]').click();
-        await settle();
-        typeSearchIn(m.c, 'plan', 'al');
-        await sleep(200);
-        await settle();
-        check('press chip: precondition: the search is open with two chips that read alike', bar.classList.contains('dims-line--searching')
-            && JSON.stringify(chipWords(m.c, 'plan')) === '["X","X"]' && held().length === 2, [chipWords(m.c, 'plan'), held()]);
-        const chip = toolbar.querySelectorAll('.dims-line-chip')[at];
-        const send = (type) => chip.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true}));
-        send('pointerdown');
-        m.c.querySelector('.dims-line-input[data-search-type="plan"]').blur();
-        send('pointerup');
-        chip.click();
-        await settle();
-        check('press chip: the chip pressed releases its own filter alone (' + at + ')', JSON.stringify(held()) === JSON.stringify([kept])
-            && !bar.classList.contains('dims-line--searching'), held());
-        check('press chip: the text comes in as a chip beside the filter left (' + at + ')',
-            JSON.stringify(chipWords(m.c, 'plan')) === '["al","X"]', chipWords(m.c, 'plan'));
-    }
-}
-
-async function chipFocus() {
-    // A chip pressed goes with its filter: the focus stays in the row, through the renders that follow.
-    const fs = {plan: {tag1enabled: true, tag1displaymode: 'tabs', tag2enabled: true, tag2displaymode: 'tabs'}, competency: {}};
-    const open = async () => {
-        const m = mount({filtersettings: fs});
-        m.respond(0, base({filtersettings: fs, totalplans: 2, plancards: [card(1, 'Alpha', {tag1: 'X', tag2: 'Y'}),
-            card(2, 'Beta', {tag1: 'Z', tag2: 'Y'})]}));
-        await settle();
-        m.pick = async (name, value) => {
-            Array.from(m.c.querySelectorAll('[data-filter-field="' + name + '"]')).find((el) => el.dataset.filterValue === value).click();
-            await settle();
-        };
-        m.chips = () => Array.from(toolbarOf(m.c, 'plan').querySelectorAll('.dims-line-chip'));
-        m.press = async (chip) => {
-            chip.focus();
-            chip.click();
-            await settle();
-            await sleep(100);
-        };
-        await m.pick('plan_tag1', 'X');
-        await m.pick('plan_tag2', 'Y');
-        return m;
-    };
-    const b = await open();
-    check('chip focus: precondition: two chips', JSON.stringify(chipWords(b.c, 'plan')) === '["X","Y"]', chipWords(b.c, 'plan'));
-    await b.press(b.chips()[0]);
-    check('chip focus: to the chip that takes its place', b.chips().length === 1 && document.activeElement === b.chips()[0], focused());
-    await b.pick('plan_tag1', 'X');
-    check('chip focus: a chip that comes in leaves the focus where it was', b.chips().length === 2
-        && document.activeElement === b.chips()[1], [b.chips().length, focused()]);
-    await b.press(b.chips()[1]);
-    check('chip focus: to the last chip, from the last one', b.chips().length === 1 && document.activeElement === b.chips()[0]
-        && JSON.stringify(chipWords(b.c, 'plan')) === '["X"]', [chipWords(b.c, 'plan'), focused()]);
-    await b.press(b.chips()[0]);
-    check('chip focus: to the Filters button when none is left', b.chips().length === 0
-        && document.activeElement === toolbarOf(b.c, 'plan').querySelector('[data-action="dims-filters-toggle"]'), focused());
-}
-
-async function searchEnter() {
-    // Core (theme_boost/aria) drives every element its selector matches, in the capture phase, and on Enter takes
-    // the option with its own class, which this list never has. The line must be a combobox core does not see.
-    const taken = [];
-    const core = (event) => {
-        if (event.target.matches('[role="combobox"][aria-controls]:not([aria-haspopup=dialog])')) {
-            taken.push(event.key);
-        }
-    };
-    document.addEventListener('keydown', core, true);
-    const fs = {plan: {tag1enabled: true, tag1displaymode: 'tabs'}, competency: {}};
-    const b = mount({filtersettings: fs});
-    b.respond(0, base({filtersettings: fs, plancounts: {active: 2, review: 0, complete: 0}, totalplans: 2,
-        plancards: [card(1, 'Alpha', {tag1: 'X'}), card(2, 'Beta', {tag1: 'Z'})]}));
-    await settle();
-    const field = b.c.querySelector('.dims-line-input[data-search-type="plan"]');
-    const list = toolbarOf(b.c, 'plan').querySelector('[data-region="dims-line-suggest"]');
-    const key = (name) => field.dispatchEvent(new KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true}));
-    field.focus();
-    field.click();
-    await settle();
-    const control = document.createElement('input');
-    control.setAttribute('role', 'combobox');
-    control.setAttribute('aria-controls', list.id);
-    b.c.append(control);
-    control.dispatchEvent(new KeyboardEvent('keydown', {key: 'Enter', bubbles: true}));
-    check('search enter: precondition: the suggestions are open, and core\'s handler takes a plain combobox', !list.hidden
-        && JSON.stringify(taken) === '["Enter"]', [list.hidden, taken]);
-    key('Enter');
-    check('search enter: Enter with nothing highlighted is not core\'s, chooses nothing and leaves the list',
-        taken.length === 1 && !list.hidden && chipWords(b.c, 'plan').length === 0, [taken, list.hidden, chipWords(b.c, 'plan')]);
-    key('ArrowDown');
-    key('Enter');
-    await settle();
-    check('search enter: control: Enter on a highlighted suggestion applies it', taken.length === 1
-        && chipWords(b.c, 'plan').length === 1, [taken, chipWords(b.c, 'plan')]);
-    check('search enter: the first role is the one in force', field.getAttribute('role').split(' ')[0] === 'combobox',
-        field.getAttribute('role'));
-    document.removeEventListener('keydown', core, true);
-}
-
 async function sectionLines() {
     // Each section's search searches that section alone.
     const b = mount({favouritesenabled: true});
-    check('section line: precondition: both lines hidden before the first dataset', toolbarOf(b.c, 'plan').hidden
-        && toolbarOf(b.c, 'competency').hidden, [toolbarOf(b.c, 'plan').hidden, toolbarOf(b.c, 'competency').hidden]);
+    await settle();
+    check('section line: both places keep their skeleton until the first dataset', ['plan', 'competency'].every((type) =>
+        !barOf(b.c, type).hidden && !drawn(b.c, type) && !!barOf(b.c, type).querySelector('.dims-bar-skeleton')), 1);
     b.respond(0, fullActive());
     await settle();
-    check('section line: both lines shown once the dataset lands', !toolbarOf(b.c, 'plan').hidden
-        && !toolbarOf(b.c, 'competency').hidden, [toolbarOf(b.c, 'plan').hidden, toolbarOf(b.c, 'competency').hidden]);
+    check('section line: both bars drawn once the dataset lands', drawn(b.c, 'plan') && drawn(b.c, 'competency')
+        && !b.c.querySelector('.dims-bar-skeleton'), [drawn(b.c, 'plan'), drawn(b.c, 'competency')]);
     typeSearchIn(b.c, 'plan', 'alpha');
     await sleep(200);
     await settle();
@@ -2155,48 +1834,524 @@ async function sectionLines() {
     check('section line: control: the competencies keep their favourites view', JSON.stringify(ids(f.c, 'competency')) === '[11]',
         ids(f.c, 'competency'));
 
-    // The panel: counts on the options, a zero option hidden, the badge, the chips, "Clear all".
-    const fs = {plan: {}, competency: {tag1enabled: true, tag1displaymode: 'tabs', tag2enabled: true, tag2displaymode: 'tabs'}};
+    // The panel's groups: their names, the count of each option, and what is in force.
+    const fs = {plan: {}, competency: {tag1enabled: true, tag1displaymode: 'tabs', tag1label: 'Year', tag2enabled: true, tag2displaymode: 'tabs'}};
     const t = mount({filtersettings: fs});
     t.respond(0, base({filtersettings: fs, plancards: [card(1, 'Alpha')], totalplans: 1,
         competencycards: [card(11, 'C one', {tag1: 'A', tag2: 'X'}), card(12, 'C two', {tag1: 'A', tag2: 'Y'}),
             card(13, 'C three', {tag1: 'B', tag2: 'Y'})], totalcompetencies: 3}));
     await settle();
-    const opt = (field, value) => Array.from(t.c.querySelectorAll('[data-filter-field="' + field + '"]'))
-        .find((el) => el.dataset.filterValue === value);
-    const count = (el) => el ? el.querySelector('[data-filter-count]').textContent : null;
-    const badge = () => toolbarOf(t.c, 'competency').querySelector('[data-region="dims-line-badge"]');
-    check('section line: the Filters slot shows where tags have values', !toolbarOf(t.c, 'competency')
-        .querySelector('[data-region="dims-line-filters"]').hidden && toolbarOf(t.c, 'plan')
-        .querySelector('[data-region="dims-line-filters"]').hidden, 'slots');
-    check('section line: each option counts its cards', count(opt('competency_tag1', 'A')) === '2'
-        && count(opt('competency_tag1', '')) === '3', [count(opt('competency_tag1', 'A')), count(opt('competency_tag1', ''))]);
-    check('section line: precondition: no badge and no chip with nothing in force', badge().hidden
-        && toolbarOf(t.c, 'competency').querySelector('[data-region="dims-line-chips"]').hidden, badge().hidden);
+    const opt = (field, value) => tagOption(t.c, field, value);
+    check('section line: tag groups only where tags have values', !!opt('competency_tag1', 'A')
+        && !barOf(t.c, 'plan').querySelector('[data-filter-field]'), 1);
+    check('section line: a tag group has its own name, or the section\'s', opt('competency_tag1', 'A').dataset.facetLabel === 'Year'
+        && opt('competency_tag2', 'X').dataset.facetLabel === 'Filter comps',
+        [opt('competency_tag1', 'A').dataset.facetLabel, opt('competency_tag2', 'X').dataset.facetLabel]);
+    check('section line: each option counts its cards', counted(opt('competency_tag1', 'A')) === 2
+        && counted(opt('competency_tag1', 'B')) === 1, [counted(opt('competency_tag1', 'A')), counted(opt('competency_tag1', 'B'))]);
     opt('competency_tag1', 'B').click();
     await settle();
-    check('section line: an option that would show nothing is hidden', opt('competency_tag2', 'X').hidden
-        && !opt('competency_tag2', 'Y').hidden, [opt('competency_tag2', 'X').hidden, opt('competency_tag2', 'Y').hidden]);
-    check('section line: one tag in force, one chip and the badge at 1', JSON.stringify(chipWords(t.c, 'competency')) === '["B"]'
-        && badge().textContent === '1' && !badge().hidden, [chipWords(t.c, 'competency'), badge().textContent]);
-    check('section line: "Clear all" waits for a second chip', toolbarOf(t.c, 'competency')
-        .querySelector('[data-action="dims-clear-all"]').hidden, 'clearall');
+    check('section line: a tag in force narrows the counts of the other group', counted(opt('competency_tag2', 'X')) === 0
+        && counted(opt('competency_tag2', 'Y')) === 1, [counted(opt('competency_tag2', 'X')), counted(opt('competency_tag2', 'Y'))]);
+    check('section line: control: a group\'s own options count as if it were released', counted(opt('competency_tag1', 'A')) === 2,
+        counted(opt('competency_tag1', 'A')));
     opt('competency_tag2', 'Y').click();
     await settle();
-    const clearall = toolbarOf(t.c, 'competency').querySelector('[data-action="dims-clear-all"]');
-    check('section line: two tags in force, two chips and "Clear all"', chipWords(t.c, 'competency').length === 2
-        && !clearall.hidden && badge().textContent === '2', [chipWords(t.c, 'competency'), clearall.hidden]);
-    toolbarOf(t.c, 'competency').querySelector('.dims-line-chip').click();
+    check('section line: two tags in force, two chips', JSON.stringify(chipWords(t.c, 'competency')) === '["B","Y"]'
+        && JSON.stringify(ids(t.c, 'competency')) === '[13]', [chipWords(t.c, 'competency'), ids(t.c, 'competency')]);
+    chip(t.c, 'competency', 'B').click();
     await settle();
     check('section line: a chip pressed releases its filter alone', JSON.stringify(chipWords(t.c, 'competency')) === '["Y"]'
         && JSON.stringify(ids(t.c, 'competency')) === '[12,13]', [chipWords(t.c, 'competency'), ids(t.c, 'competency')]);
-    opt('competency_tag1', 'A').click();
+}
+
+// The two sections under one set of tags: the same values in both, one of them holding a colon and a quote.
+const TAGGED = {plan: {tag1enabled: true, tag1displaymode: 'tabs'}, competency: {tag1enabled: true, tag1displaymode: 'tabs'}};
+const tagged = (extra) => base(Object.assign({filtersettings: TAGGED, totalplans: 3, totalcompetencies: 2,
+    plancards: [card(1, 'Alpha', {tag1: 'A:"B'}), card(2, 'Alpine', {tag1: 'x'}), card(3, 'Beta', {tag1: 'x'})],
+    competencycards: [card(11, 'Comp one', {tag1: 'A:"B'}), card(12, 'Comp two', {tag1: 'x'})]}, extra));
+
+async function rememberedBucket() {
+    const first = (extra) => base(Object.assign({plancounts: threeBuckets, plancards: [card(1, 'Alpha'), card(2, 'Beta')],
+        competencycards: [card(11, 'Comp one'), card(12, 'Comp two')], totalplans: 2, totalcompetencies: 2}, extra));
+    const done = (extra) => base(Object.assign({planstatus: 'complete', plancounts: threeBuckets, plancards: [card(41, 'Done')],
+        totalplans: 1}, extra));
+    // Every plan card the list ever held, however briefly.
+    const watch = (c) => {
+        const seen = [];
+        new MutationObserver((changes) => changes.forEach((change) => change.addedNodes.forEach((node) => {
+            if (node.dataset && node.dataset.cardId) {
+                seen.push(+node.dataset.cardId);
+            }
+        }))).observe(c.querySelector('[data-cards-type="plan"]'), {childList: true});
+        return seen;
+    };
+
+    let mark = __prefs.length;
+    const b = mount({openstatus: 'complete'});
+    const seen = watch(b.c);
+    b.respond(0, first());
     await settle();
-    toolbarOf(t.c, 'competency').querySelector('[data-action="dims-clear-all"]').click();
+    check('remembered bucket: it is fetched once the first dataset lands', b.ncalls() === 2 && b.call(1).args.planstatus === 'complete'
+        && b.call(1).args.loadgroup === 'plan' && busy(b.c) === 'complete' && skel(b.c) === 1,
+        [b.ncalls(), b.ncalls() === 2 && b.call(1).args, busy(b.c), skel(b.c)]);
+    check('remembered bucket: the competency cards show meanwhile', JSON.stringify(ids(b.c, 'competency')) === '[11,12]', ids(b.c, 'competency'));
+    if (b.ncalls() === 2) {
+        b.respond(1, done());
+        await settle();
+    }
+    check('remembered bucket: its cards show, and no active card was ever drawn', JSON.stringify(ids(b.c, 'plan')) === '[41]'
+        && JSON.stringify(seen) === '[41]' && checked(b.c) === 'complete', [ids(b.c, 'plan'), seen, checked(b.c)]);
+    check('remembered bucket: opening it saves nothing', saved(mark).length === 0, saved(mark));
+    pill(b.c, 'active').click();
     await settle();
-    check('section line: "Clear all" releases every tag of the section', chipWords(t.c, 'competency').length === 0
-        && JSON.stringify(ids(t.c, 'competency')) === '[11,12,13]' && badge().hidden,
-        [chipWords(t.c, 'competency'), ids(t.c, 'competency'), badge().hidden]);
+    check('remembered bucket: control: Active, pressed, draws the cards of the first dataset with no request',
+        JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && JSON.stringify(seen) === '[41,1,2]' && b.ncalls() === 2,
+        [ids(b.c, 'plan'), seen, b.ncalls()]);
+
+    // Favourites first, with no favourite: both lists are fetched whole beside the bucket.
+    const f = mount({openstatus: 'complete', favouritesenabled: true});
+    f.respond(0, first({plancards: [], competencycards: [], hasplancards: false, hascompetencies: false, hasnonfavouriteplans: true,
+        hasnonfavouritecompetencies: true, favouritesenabled: true}));
+    await settle();
+    check('remembered bucket: the rest of both lists is fetched beside it', f.ncalls() === 3 && f.call(1).args.loadgroup === ''
+        && f.call(1).args.planstatus === 'active' && f.call(2).args.planstatus === 'complete', f.ncalls());
+    if (f.ncalls() === 3) {
+        f.respond(2, done({favouritesenabled: true}));
+        await settle();
+        f.respond(1, first({favouritesenabled: true}));
+        await settle();
+    }
+    check('remembered bucket: the active plans landing later leave it on screen, and the competency cards show',
+        JSON.stringify(ids(f.c, 'plan')) === '[41]' && JSON.stringify(ids(f.c, 'competency')) === '[11,12]' && !loading(f.c),
+        [ids(f.c, 'plan'), ids(f.c, 'competency'), loading(f.c)]);
+
+    // It counts no plan any more.
+    const z = mount({openstatus: 'complete'});
+    z.respond(0, first({plancounts: {active: 2, review: 1, complete: 0}}));
+    await settle();
+    check('remembered bucket: one that counts no plan is ignored', z.ncalls() === 1 && checked(z.c) === 'active'
+        && JSON.stringify(ids(z.c, 'plan')) === '[1,2]', [z.ncalls(), checked(z.c), ids(z.c, 'plan')]);
+
+    // Its fetch fails.
+    const e = mount({openstatus: 'complete'});
+    e.respond(0, first());
+    await settle();
+    e.fail(1);
+    await settle();
+    check('remembered bucket: one that cannot be fetched leaves Active, with the error', checked(e.c) === 'active' && errorShown(e.c)
+        && JSON.stringify(ids(e.c, 'plan')) === '[1,2]', [checked(e.c), errorShown(e.c), ids(e.c, 'plan')]);
+
+    // A bucket pressed on this page is the one a retry opens on.
+    mark = __prefs.length;
+    const r = mount({favouritesenabled: true});
+    r.respond(0, bothFavouritesOnly());
+    await settle();
+    pill(r.c, 'review').click(); // Call 1.
+    await settle();
+    r.respond(1, reviewBucket(true));
+    await settle();
+    showAll(r.c, 'competency'); // Call 2.
+    await settle();
+    r.fail(2);
+    await settle();
+    retry(r.c); // Call 3.
+    await settle();
+    r.respond(3, bothFavouritesOnly());
+    await settle();
+    check('remembered bucket: a retry opens on the bucket pressed before it, saved once', r.ncalls() === 5
+        && r.call(4).args.planstatus === 'review' && checked(r.c) === 'review' && saved(mark).length === 1,
+        [r.ncalls(), checked(r.c), saved(mark)]);
+}
+
+async function statusPreference() {
+    const mark = __prefs.length;
+    const b = mount();
+    b.respond(0, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2}));
+    await settle();
+    pill(b.c, 'active').click();
+    await settle();
+    check('status preference: a press on the bucket on screen saves and fetches nothing', saved(mark).length === 0 && b.ncalls() === 1,
+        [saved(mark), b.ncalls()]);
+    pill(b.c, 'review').click(); // Call 1.
+    await settle();
+    check('status preference: a bucket pressed is saved once', JSON.stringify(saved(mark)) === '["block_dimensions_planstatus=review"]',
+        saved(mark));
+    pill(b.c, 'complete').click();
+    await settle();
+    check('status preference: a bucket pressed while another loads is neither saved nor fetched', saved(mark).length === 1
+        && b.ncalls() === 2 && busy(b.c) === 'review', [saved(mark), b.ncalls(), busy(b.c)]);
+    b.respond(1, base({planstatus: 'review', plancards: [card(21, 'Rev')], totalplans: 1}));
+    await settle();
+    check('status preference: the bucket that was loading lands', checked(b.c) === 'review' && JSON.stringify(ids(b.c, 'plan')) === '[21]',
+        [checked(b.c), ids(b.c, 'plan')]);
+    pill(b.c, 'complete').click(); // Call 2.
+    await settle();
+    check('status preference: control: pressed again once landed, it is saved and fetched', saved(mark)[1] === 'block_dimensions_planstatus=complete'
+        && saved(mark).length === 2 && b.ncalls() === 3, [saved(mark), b.ncalls()]);
+
+    // A preference refused.
+    const lost = [];
+    const note = (event) => { lost.push(String(event.reason)); event.preventDefault(); };
+    window.addEventListener('unhandledrejection', note);
+    __prefsFail = true;
+    const f = mount();
+    f.respond(0, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2}));
+    await settle();
+    pill(f.c, 'review').click(); // Call 1.
+    await settle();
+    f.respond(1, base({planstatus: 'review', plancards: [card(21, 'Rev')], totalplans: 1}));
+    await settle();
+    await sleep(50);
+    __prefsFail = false;
+    check('status preference: one that cannot be kept still opens the bucket, quietly', checked(f.c) === 'review' && !errorShown(f.c)
+        && JSON.stringify(ids(f.c, 'plan')) === '[21]' && lost.length === 0, [checked(f.c), errorShown(f.c), ids(f.c, 'plan'), lost]);
+    window.removeEventListener('unhandledrejection', note);
+}
+
+async function clearAllOfASection() {
+    // The star pressed over a favourites-only list, with a tag and a text: the plans it left out were never fetched.
+    const first = () => tagged({plancards: [card(1, 'Alpha', {isfavourite: true, tag1: 'A:"B'}), card(2, 'Alpine', {isfavourite: true, tag1: 'x'})],
+        competencycards: [card(11, 'Comp one', {isfavourite: true, tag1: 'A:"B'}), card(12, 'Comp two', {isfavourite: true, tag1: 'x'})],
+        hasnonfavouriteplans: true, favouritesenabled: true});
+    const all = () => tagged({plancards: [card(1, 'Alpha', {isfavourite: true, tag1: 'A:"B'}),
+        card(2, 'Alpine', {isfavourite: true, tag1: 'x'}), card(3, 'Beta', {tag1: 'x'})], favouritesenabled: true});
+    const filtered = async () => {
+        const m = mount({favouritesenabled: true, filtersettings: TAGGED});
+        m.respond(0, first());
+        await settle();
+        m.at = m.ncalls();
+        typeSearchIn(m.c, 'plan', 'alp');
+        await sleep(200);
+        await settle();
+        m.fail(m.at); // The rest the search asked for.
+        await settle();
+        star(m.c, 'plan').click();
+        tagOption(m.c, 'plan_tag1', 'x').click();
+        tagOption(m.c, 'competency_tag1', 'x').click();
+        await settle();
+        m.at = m.ncalls();
+        return m;
+    };
+
+    const b = await filtered();
+    check('clear all: precondition: the star, a tag and a text in force', JSON.stringify(chipWords(b.c, 'plan')) === '["Favourites","x","alp"]'
+        && JSON.stringify(ids(b.c, 'plan')) === '[2]' && !!clearAll(b.c, 'plan'), [chipWords(b.c, 'plan'), ids(b.c, 'plan')]);
+    clearAll(b.c, 'plan').click();
+    await settle();
+    check('clear all: what the star left out is fetched', b.ncalls() === b.at + 1 && b.call(b.at).args.loadgroup === 'plan'
+        && b.call(b.at).args.favouritesonly === false, [b.at, b.ncalls()]);
+    if (b.ncalls() === b.at + 1) {
+        b.respond(b.at, all());
+        await settle();
+    }
+    check('clear all: the text, the tag and the star are released', chipWords(b.c, 'plan').length === 0 && searchField(b.c, 'plan').value === ''
+        && favChecked(b.c, 'plan') === 'false' && JSON.stringify(ids(b.c, 'plan')) === '[1,2,3]',
+        [chipWords(b.c, 'plan'), searchField(b.c, 'plan').value, favChecked(b.c, 'plan'), ids(b.c, 'plan')]);
+    check('clear all: control: the other section keeps its tag', JSON.stringify(ids(b.c, 'competency')) === '[12]', ids(b.c, 'competency'));
+
+    // Nothing left out: no request, and a text still being typed goes with the rest.
+    const w = mount({filtersettings: TAGGED});
+    w.respond(0, tagged());
+    await settle();
+    tagOption(w.c, 'plan_tag1', 'x').click();
+    typeSearchIn(w.c, 'plan', 'bet');
+    clearAll(w.c, 'plan').click();
+    await settle();
+    await sleep(200);
+    await settle();
+    check('clear all: with every card there, no request', w.ncalls() === 1 && JSON.stringify(ids(w.c, 'plan')) === '[1,2,3]'
+        && chipWords(w.c, 'plan').length === 0, [w.ncalls(), ids(w.c, 'plan'), chipWords(w.c, 'plan')]);
+}
+
+async function barsFollowTheState() {
+    // What a press released reads released at once, not when the cards it asked for land.
+    const first = () => favourites({plancards: [card(1, 'Alpha', {isfavourite: true})], hasnonfavouriteplans: true});
+    const s = mount({favouritesenabled: true});
+    s.respond(0, first());
+    await settle();
+    check('bar follows the state: precondition: the star is pressed', favChecked(s.c, 'plan') === 'true', favChecked(s.c, 'plan'));
+    star(s.c, 'plan').click(); // Call 1.
+    await settle();
+    check('bar follows the state: a star released reads released while the rest is fetched', s.ncalls() === 2
+        && favChecked(s.c, 'plan') === 'false', [s.ncalls(), favChecked(s.c, 'plan')]);
+    s.fail(1);
+    await settle();
+    check('bar follows the state: a star released reads released when that fetch fails', errorShown(s.c)
+        && favChecked(s.c, 'plan') === 'false', [errorShown(s.c), favChecked(s.c, 'plan')]);
+
+    const c = mount({favouritesenabled: true, filtersettings: TAGGED});
+    c.respond(0, tagged({favouritesenabled: true, hasnonfavouriteplans: true, plancards: [card(1, 'Alpha', {isfavourite: true, tag1: 'x'})],
+        competencycards: [card(11, 'Comp one', {isfavourite: true})]}));
+    await settle();
+    tagOption(c.c, 'plan_tag1', 'x').click();
+    await settle();
+    check('bar follows the state: precondition: the star and a tag in force', JSON.stringify(chipWords(c.c, 'plan')) === '["Favourites","x"]',
+        chipWords(c.c, 'plan'));
+    const at = c.ncalls();
+    clearAll(c.c, 'plan').click();
+    await settle();
+    check('bar follows the state: "Clear all" takes every chip away while the rest is fetched', c.ncalls() === at + 1
+        && chipWords(c.c, 'plan').length === 0, [at, c.ncalls(), chipWords(c.c, 'plan')]);
+
+    // Control: a star released with nothing to fetch.
+    const n = mount({favouritesenabled: true});
+    n.respond(0, favourites({plancards: [card(1, 'Alpha', {isfavourite: true}), card(2, 'Beta')]}));
+    await settle();
+    star(n.c, 'plan').click();
+    const pressed = favChecked(n.c, 'plan');
+    star(n.c, 'plan').click();
+    check('bar follows the state: control: with nothing to fetch, the star follows each press', pressed === 'true'
+        && favChecked(n.c, 'plan') === 'false', [pressed, favChecked(n.c, 'plan')]);
+}
+
+async function pendingTextOfTheOtherSection() {
+    // A text still being typed in one section when "Clear all" is pressed in the other.
+    const open = async () => {
+        const m = mount({favouritesenabled: true, filtersettings: TAGGED});
+        m.respond(0, tagged({favouritesenabled: true, plancards: [card(1, 'Alpha', {isfavourite: true, tag1: 'x'}), card(2, 'Beta')],
+            competencycards: [card(11, 'Comp one', {isfavourite: true})], hasnonfavouritecompetencies: true}));
+        await settle();
+        tagOption(m.c, 'plan_tag1', 'x').click();
+        await settle();
+        return m;
+    };
+    const lands = (m) => m.respond(1, tagged({favouritesenabled: true, competencycards: [card(11, 'Comp one', {isfavourite: true}),
+        card(12, 'Comp two')]}));
+
+    // The plans' star released: their "Clear all" goes through the search.
+    const n = await open();
+    star(n.c, 'plan').click();
+    star(n.c, 'plan').click();
+    typeSearchIn(n.c, 'plan', 'al');
+    await sleep(200);
+    await settle();
+    typeSearchIn(n.c, 'competency', 'two');
+    clearAll(n.c, 'plan').click();
+    await sleep(200);
+    await settle();
+    check('pending text of the other section: control: "Clear all" with no star runs it over every competency', n.ncalls() === 2
+        && n.call(1).args.loadgroup === 'competency', n.ncalls());
+
+    const b = await open();
+    star(b.c, 'plan').click();
+    check('pending text of the other section: precondition: the plans\' star and a tag, the competencies\' star',
+        JSON.stringify(chipWords(b.c, 'plan')) === '["Favourites","x"]' && favChecked(b.c, 'competency') === 'true', chipWords(b.c, 'plan'));
+    typeSearchIn(b.c, 'competency', 'two');
+    clearAll(b.c, 'plan').click();
+    await sleep(200);
+    await settle();
+    if (b.ncalls() === 2) {
+        lands(b);
+        await settle();
+    }
+    check('pending text of the other section: "Clear all" with the star runs it over every competency',
+        JSON.stringify(ids(b.c, 'competency')) === '[12]' && favChecked(b.c, 'competency') === 'false',
+        [b.ncalls(), ids(b.c, 'competency'), favChecked(b.c, 'competency')]);
+}
+
+async function suggestedFilters() {
+    const b = mount({filtersettings: TAGGED});
+    b.respond(0, tagged());
+    await settle();
+    typeSearchIn(b.c, 'plan', 'beta');
+    await sleep(200);
+    await settle();
+    check('suggested filter: precondition: the text is in force', JSON.stringify(ids(b.c, 'plan')) === '[3]', ids(b.c, 'plan'));
+    // The text leaves out the card the suggestion keeps, so both in force would show nothing.
+    suggested(b.c, 'plan', 'plan_tag1:A:"B').click();
+    await settle();
+    check('suggested filter: a tag value with a colon applies, the text dropped first', JSON.stringify(ids(b.c, 'plan')) === '[1]'
+        && JSON.stringify(chipWords(b.c, 'plan')) === '["A:\\"B"]' && searchField(b.c, 'plan').value === '',
+        [ids(b.c, 'plan'), chipWords(b.c, 'plan'), searchField(b.c, 'plan').value]);
+    check('suggested filter: one in force is not offered again', !suggested(b.c, 'plan', 'plan_tag1:A:"B')
+        && !!suggested(b.c, 'plan', 'plan_tag1:x'), 1);
+    check('suggested filter: control: the other section keeps every card', JSON.stringify(ids(b.c, 'competency')) === '[11,12]',
+        ids(b.c, 'competency'));
+
+    // A bucket, chosen as the scope chooses it.
+    const mark = __prefs.length;
+    check('suggested filter: the bucket on screen is not offered', !suggested(b.c, 'plan', 'status:active')
+        && counted(suggested(b.c, 'plan', 'status:review')) === 1, 1);
+    typeSearchIn(b.c, 'plan', 'rev');
+    await sleep(200);
+    await settle();
+    suggested(b.c, 'plan', 'status:review').click(); // Call 1.
+    await settle();
+    check('suggested filter: a bucket is fetched and saved', b.ncalls() === 2 && b.call(1).args.planstatus === 'review'
+        && JSON.stringify(saved(mark)) === '["block_dimensions_planstatus=review"]' && searchField(b.c, 'plan').value === '',
+        [b.ncalls(), saved(mark)]);
+    check('suggested filter: no bucket is offered while one loads', !barOf(b.c, 'plan').querySelector('[data-suggest-filter^="status:"]'), 1);
+
+    // The star.
+    const s = mount({favouritesenabled: true});
+    s.respond(0, favourites({plancards: [card(1, 'Alpha', {isfavourite: true}), card(2, 'Beta')]}));
+    await settle();
+    typeSearchIn(s.c, 'plan', 'beta');
+    await sleep(200);
+    await settle();
+    suggested(s.c, 'plan', 'star:').click();
+    await settle();
+    check('suggested filter: the star shows the favourites, the text dropped first', JSON.stringify(ids(s.c, 'plan')) === '[1]'
+        && favChecked(s.c, 'plan') === 'true' && !suggested(s.c, 'plan', 'star:'), [ids(s.c, 'plan'), favChecked(s.c, 'plan')]);
+}
+
+async function suggestedItems() {
+    const b = mount();
+    b.respond(0, base({plancards: [whole(1, 'Alpha'), whole(2, 'Alpine'), whole(3, 'Beta')], competencycards: [whole(2, 'Comp')],
+        totalplans: 3, totalcompetencies: 1}));
+    await settle();
+    typeSearchIn(b.c, 'plan', 'alp');
+    await sleep(200);
+    await settle();
+    searchField(b.c, 'plan').focus();
+    suggestedItem(b.c, 'plan', 2).click();
+    await settle();
+    check('suggested item: the focus goes to the link of its card', document.activeElement
+        === b.c.querySelector('[data-cards-type="plan"] li[data-card-id="2"] .plan-card-link'), focused());
+    check('suggested item: control: the text stays in force and nothing is fetched', JSON.stringify(ids(b.c, 'plan')) === '[1,2]'
+        && searchField(b.c, 'plan').value === 'alp' && b.ncalls() === 1, [ids(b.c, 'plan'), b.ncalls()]);
+    check('suggested item: every card of the section is offered, for the bar to match', !!suggestedItem(b.c, 'plan', 1)
+        && !!suggestedItem(b.c, 'plan', 3) && barOf(b.c, 'competency').querySelectorAll('[data-suggest-item]').length === 1, 1);
+
+    // A card a tag hides is not offered.
+    const t = mount({filtersettings: TAGGED});
+    t.respond(0, tagged());
+    await settle();
+    const before = !!suggestedItem(t.c, 'plan', 1);
+    tagOption(t.c, 'plan_tag1', 'x').click();
+    await settle();
+    check('suggested item: a card a tag hides is not offered', before && !suggestedItem(t.c, 'plan', 1) && !!suggestedItem(t.c, 'plan', 2),
+        [before, !!suggestedItem(t.c, 'plan', 1)]);
+}
+
+async function countsAndTheText() {
+    const b = mount({filtersettings: TAGGED});
+    b.respond(0, tagged());
+    await settle();
+    const both = () => [counted(tagOption(b.c, 'plan_tag1', 'x')), counted(suggested(b.c, 'plan', 'plan_tag1:x'))];
+    check('counts and the text: precondition: with no text, both count every card', JSON.stringify(both()) === '[2,2]', both());
+    typeSearchIn(b.c, 'plan', 'alp');
+    await sleep(200);
+    await settle();
+    check('counts and the text: a facet\'s option keeps the text', both()[0] === 1, both());
+    check('counts and the text: a suggestion leaves the text out', both()[1] === 2, both());
+}
+
+async function barsAndTheError() {
+    const gone = (c) => ['plan', 'competency'].every((type) => barOf(c, type).hidden);
+    const b = mount();
+    await settle();
+    check('bars and the error: precondition: both places hold their skeleton while the first load runs', !gone(b.c), 1);
+    b.fail(0);
+    await settle();
+    check('bars and the error: a failed first load takes both places off the page', gone(b.c) && errorShown(b.c), [gone(b.c), errorShown(b.c)]);
+    retry(b.c); // Call 1.
+    await settle();
+    b.respond(1, fullActive());
+    await settle();
+    check('bars and the error: control: both bars are drawn once a retry lands', drawn(b.c, 'plan') && drawn(b.c, 'competency'), 1);
+    pill(b.c, 'review').click(); // Call 2.
+    await settle();
+    b.fail(2);
+    await settle();
+    check('bars and the error: a failed bucket leaves both bars', drawn(b.c, 'plan') && drawn(b.c, 'competency') && errorShown(b.c), 1);
+    retry(b.c); // Call 3.
+    await settle();
+    check('bars and the error: both are off the page, and empty, while the retry loads', gone(b.c) && !b.c.querySelector('[data-bar-count]'), 1);
+    b.respond(3, base({plancounts: noReview, plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [card(11, 'Comp one')],
+        totalplans: 2, totalcompetencies: 1}));
+    await settle();
+    check('bars and the error: both are drawn from the retry\'s answer', drawn(b.c, 'plan') && drawn(b.c, 'competency')
+        && count(b.c, 'competency') === 1, count(b.c, 'competency'));
+
+    // A section with nothing to filter has no bar.
+    const n = mount();
+    n.respond(0, base({plancounts: {active: 2, review: 0, complete: 0}, plancards: [card(1, 'Alpha'), card(2, 'Beta')],
+        competencycards: [], hascompetencies: false, totalplans: 2}));
+    await settle();
+    check('bars and the error: a section with no card has no bar', drawn(n.c, 'plan') && barOf(n.c, 'competency').hidden, 1);
+    check('bars and the error: one bucket is no choice', !barOf(n.c, 'plan').querySelector('[data-status-filter]'), 1);
+
+    // The site turned the search off.
+    const s = mount({searchenabled: false});
+    s.respond(0, fullActive());
+    await settle();
+    check('bars and the error: no search where the site has it off', drawn(s.c, 'plan') && !searchField(s.c, 'plan')
+        && !!searchField(n.c, 'plan'), 1);
+}
+
+async function kitLateOrMissing() {
+    const answer = () => base({plancards: [card(1, 'Alpha', {isfavourite: true})], competencycards: [card(11, 'Comp one', {isfavourite: true})],
+        totalplans: 2, totalcompetencies: 1, hasnonfavouriteplans: true, favouritesenabled: true});
+    __kit.mode = 'held';
+    const b = mount({favouritesenabled: true});
+    __kit.mode = 'ready';
+    b.respond(0, answer());
+    await settle();
+    const at = b.ncalls();
+    check('kit late: the cards draw without it, over the skeletons of the bars', JSON.stringify(ids(b.c, 'plan')) === '[1]'
+        && !drawn(b.c, 'plan') && !barOf(b.c, 'plan').hidden && !!barOf(b.c, 'plan').querySelector('.dims-bar-skeleton'),
+        [ids(b.c, 'plan'), drawn(b.c, 'plan')]);
+    b.c.querySelector('.dims-ghost-card[data-ghost-type="plan"] button').click();
+    await settle();
+    b.respond(at, base({plancards: [card(1, 'Alpha', {isfavourite: true}), card(2, 'Beta')], totalplans: 2, favouritesenabled: true}));
+    await settle();
+    check('kit late: the cards go on without it', JSON.stringify(ids(b.c, 'plan')) === '[1,2]', ids(b.c, 'plan'));
+    const mounts = __kit.mounts.length;
+    __kit.release();
+    await settle();
+    check('kit late: once there, the bars draw what is on screen now', count(b.c, 'plan') === 2 && favChecked(b.c, 'plan') === 'false'
+        && drawn(b.c, 'competency'), [count(b.c, 'plan'), favChecked(b.c, 'plan')]);
+    // Every later drawing goes to the bar there is, which keeps the reader's place in it.
+    searchField(b.c, 'plan').focus();
+    typeSearchIn(b.c, 'plan', 'beta');
+    await sleep(200);
+    await settle();
+    check('kit late: each bar is mounted once', __kit.mounts.length === mounts + 2 && document.activeElement === searchField(b.c, 'plan')
+        && JSON.stringify(ids(b.c, 'plan')) === '[2]', [__kit.mounts.length - mounts, focused(), ids(b.c, 'plan')]);
+    check('kit late: the data leaves the page once it is read', !b.c.querySelector('[data-block-dimensions-kit-props]'), 1);
+
+    // It lands after the first load failed: there is nothing to draw.
+    __kit.mode = 'held';
+    const e = mount();
+    __kit.mode = 'ready';
+    e.fail(0);
+    await settle();
+    __kit.release();
+    await settle();
+    check('kit late: after a failed first load it draws nothing', barOf(e.c, 'plan').hidden && !drawn(e.c, 'plan') && errorShown(e.c), 1);
+
+    __kit.mode = 'broken';
+    const f = mount();
+    __kit.mode = 'ready';
+    f.respond(0, fullActive());
+    await settle();
+    check('kit missing: the cards draw', JSON.stringify(ids(f.c, 'plan')) === '[1,2]' && JSON.stringify(ids(f.c, 'competency')) === '[11,12]'
+        && !errorShown(f.c), [ids(f.c, 'plan'), ids(f.c, 'competency'), errorShown(f.c)]);
+    check('kit missing: the skeletons go', barOf(f.c, 'plan').hidden && barOf(f.c, 'competency').hidden, 1);
+}
+
+async function barsShareNothing() {
+    const b = mount({filtersettings: TAGGED});
+    b.respond(0, tagged());
+    await settle();
+    tagOption(b.c, 'plan_tag1', 'x').click();
+    await settle();
+    check('bars share nothing: a tag of the plans leaves the competencies', JSON.stringify(ids(b.c, 'plan')) === '[2,3]'
+        && JSON.stringify(ids(b.c, 'competency')) === '[11,12]' && chipWords(b.c, 'competency').length === 0,
+        [ids(b.c, 'plan'), ids(b.c, 'competency'), chipWords(b.c, 'competency')]);
+    tagOption(b.c, 'competency_tag1', 'A:"B').click();
+    await settle();
+    check('bars share nothing: a tag of the competencies leaves the one of the plans', JSON.stringify(ids(b.c, 'plan')) === '[2,3]'
+        && JSON.stringify(ids(b.c, 'competency')) === '[11]' && JSON.stringify(chipWords(b.c, 'plan')) === '["x"]'
+        && JSON.stringify(chipWords(b.c, 'competency')) === '["A:\\"B"]', [ids(b.c, 'plan'), ids(b.c, 'competency')]);
+    check('bars share nothing: each bar offers its own groups alone', !barOf(b.c, 'plan').querySelector('[data-filter-field^="competency"]')
+        && !barOf(b.c, 'competency').querySelector('[data-filter-field^="plan"], [data-status-filter]'), 1);
+    b.c.querySelector('[data-clear-filters="plan"]').click();
+    await settle();
+    check('bars share nothing: the panel\'s "Clear filters" clears its own section', JSON.stringify(ids(b.c, 'plan')) === '[1,2,3]'
+        && JSON.stringify(ids(b.c, 'competency')) === '[11]', [ids(b.c, 'plan'), ids(b.c, 'competency')]);
 }
 
 // In run order. Scenarios share the page, so each mounts its own blocks and settles what it started.
@@ -2208,20 +2363,16 @@ const SCENARIOS = [
     retryDropsAStaleBucket,
     retryDropsAStaleGroup,
     bucketLoading,
-    statusKeys,
-    statusKeysAfterAFailure,
     loadingLine,
     searchAtLoad,
     beforeTheFirstDataset,
     retryFocus,
     failedSwitchKeepsFilters,
-    announcementPerBlock,
+    twoBlocks,
     activePill,
     competencyLoadAsksActive,
     keptActiveList,
-    quotedTagValue,
     noResultWording,
-    sourceDocblock,
     activeLoadingText,
     failedSwitchUnderASearch,
     sharedMetadata,
@@ -2237,11 +2388,18 @@ const SCENARIOS = [
     favouriteName,
     sectionResult,
     trailLink,
-    pressFold,
-    pressChip,
-    chipFocus,
-    searchEnter,
     sectionLines,
+    rememberedBucket,
+    statusPreference,
+    clearAllOfASection,
+    barsFollowTheState,
+    pendingTextOfTheOtherSection,
+    suggestedFilters,
+    suggestedItems,
+    countsAndTheText,
+    barsAndTheError,
+    kitLateOrMissing,
+    barsShareNothing,
 ];
 
 // The family of a check: its name up to the first ': '.

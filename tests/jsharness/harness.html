@@ -8,10 +8,10 @@
 <div id="host"></div>
 <script>
 /*
- * Loads the plugin's real AMD modules (state, filter_tabs_nav, filter_line, filters) through a define()
- * shim and runs scenarios.js over them. core/ajax is replaced by promises that each scenario settles by
- * hand, in whatever order it needs; core/templates renders a stub and core/pending does nothing. See
- * README.md.
+ * Loads the plugin's real AMD modules (state, filter_bar, filters) through a define() shim and runs
+ * scenarios.js over them. core/ajax is replaced by promises that each scenario settles by hand, in
+ * whatever order it needs; core/templates renders a stub, core/pending does nothing, core_user/repository
+ * records what it is asked to save, and the kit is a plain bar (stubMount below). See README.md.
  *
  * Query parameters:
  *   auto=1   run the suite on load and append the verdict to the page, as the element #out;
@@ -37,6 +37,13 @@ window.__mods['core/ajax'] = {call: (reqs) => reqs.map((r) => new Promise((res, 
 window.__mods['core/pending'] = function() {
     this.resolve = () => null;
 };
+// Every preference saved, in order; a scenario sets __prefsFail to refuse them.
+window.__prefs = [];
+window.__prefsFail = false;
+window.__mods['core_user/repository'] = {setUserPreference: (name, value) => {
+    window.__prefs.push({name: name, value: value});
+    return window.__prefsFail ? Promise.reject(new Error('preference refused')) : Promise.resolve({});
+}};
 window.__mods['core/templates'] = {
     // A card asked for whole (ctx.whole) also carries its link, its star and one trail link, with the
     // hooks the real card templates write.
@@ -49,14 +56,168 @@ window.__mods['core/templates'] = {
     runTemplateJS: () => {}
 };
 
+/*
+ * The kit's mount(), as js/esm/src/dimensionskit/mount.tsx has it, over a plain bar: every slot of the data
+ * is drawn flat and in the open, each control calling back as the real one does. Its folding, keyboard,
+ * layers, ranking of suggestions and focus are the kit's own and are not reproduced. A control is found by
+ * the data- attributes written here, through the helpers at the top of scenarios.js.
+ *
+ * As in the real bar, a control keeps its node, and so its focus, from one drawing to the next.
+ */
+const KIT_PROPS = 'data-block-dimensions-kit-props';
+const stubMount = (element, callbacks) => {
+    let data = JSON.parse(element.getAttribute(KIT_PROPS) || '');
+    let mounted = true;
+    const type = element.dataset.barType;
+    const nodes = new Map();
+    element.textContent = '';
+
+    const draw = () => {
+        const {scope, favourites, facets, values, search, count} = data;
+        const wanted = [];
+        const add = (key, tag, attributes, text, press) => {
+            const node = nodes.get(key) || document.createElement(tag);
+            nodes.set(key, node);
+            Object.entries(attributes).forEach(([name, value]) => {
+                if (value === null || typeof value === 'undefined') {
+                    node.removeAttribute(name);
+                } else {
+                    node.setAttribute(name, String(value));
+                }
+            });
+            if (tag === 'button') {
+                node.type = 'button';
+                node.onclick = press;
+            }
+            if (tag !== 'input' && node.textContent !== text) {
+                node.textContent = text;
+            }
+            wanted.push(node);
+            return node;
+        };
+        const release = (key, value) => {
+            const next = Object.assign({}, data.values);
+            const left = next[key].filter((entry) => entry !== value);
+            if (left.length) {
+                next[key] = left;
+            } else {
+                delete next[key];
+            }
+            callbacks.onFacets(next);
+        };
+
+        (scope ? scope.cells : []).forEach((cell) => add('scope ' + cell.value, 'button', {
+            'data-status-filter': cell.value, 'data-count': cell.count, role: 'radio', 'aria-checked': cell.value === scope.value
+        }, cell.label, () => callbacks.onScope(cell.value)));
+        add('count', 'span', {'data-bar-count': ''}, count.total === null ? '' : String(count.total));
+        if (favourites) {
+            add('star', 'button', {'data-fav-star': type, 'data-count': favourites.count, 'aria-pressed': favourites.pressed},
+                'Favourites', () => callbacks.onFavourites());
+        }
+        (facets || []).forEach((facet) => {
+            const chosen = (values[facet.key] || [])[0] || '';
+            [{value: '', label: 'Any'}].concat(facet.options).forEach((option) => add('facet ' + facet.key + ' ' + option.value, 'button', {
+                'data-filter-field': facet.key, 'data-filter-value': option.value, 'data-count': option.count,
+                'data-facet-label': facet.label, role: 'radio', 'aria-checked': option.value === chosen
+            }, option.label, () => {
+                const next = Object.assign({}, data.values);
+                delete next[facet.key];
+                callbacks.onFacets(option.value === '' ? next : Object.assign(next, {[facet.key]: [option.value]}));
+            }));
+        });
+        if ((facets || []).length) {
+            add('clear filters', 'button', {'data-clear-filters': type}, 'Clear filters', () => callbacks.onFacets({}));
+        }
+        if (search) {
+            const field = add('search', 'input', {'class': 'dims-line-input', 'data-search-type': type, placeholder: search.placeholder});
+            if (field.value !== search.value) {
+                field.value = search.value;
+            }
+            field.oninput = () => callbacks.onSearch(field.value);
+            search.suggestions.filters.forEach((filter) => add('filter ' + filter.key, 'button', {
+                'data-suggest-filter': filter.key, 'data-count': filter.count, 'data-group': filter.group
+            }, filter.label, () => {
+                if (data.search.value !== '') {
+                    callbacks.onSearch('');
+                }
+                callbacks.onSuggestedFilter(filter.key);
+            }));
+            search.suggestions.items.forEach((item) => add('item ' + item.key, 'button', {'data-suggest-item': item.key},
+                item.label, () => callbacks.onSuggestedItem(item.key)));
+        }
+
+        const chips = favourites && favourites.pressed ? [['star', 'Favourites', () => callbacks.onFavourites()]] : [];
+        (facets || []).forEach((facet) => (values[facet.key] || []).forEach((value) => {
+            chips.push([facet.key + ' ' + value, value, () => release(facet.key, value)]);
+        }));
+        if (search && search.value.trim().length >= search.min) {
+            chips.push(['search', search.value.trim(), () => callbacks.onSearch('')]);
+        }
+        chips.forEach(([key, text, press]) => add('chip ' + key, 'button', {'data-chip': key}, text, press));
+        if (chips.length > 1) {
+            add('clear all', 'button', {'data-clear-all': type}, 'Clear all', () => callbacks.onClearAll());
+        }
+
+        nodes.forEach((node, key) => {
+            if (!wanted.includes(node)) {
+                node.remove();
+                nodes.delete(key);
+            }
+        });
+        // Only a node out of place is moved: moving one drops its focus.
+        wanted.forEach((node, place) => {
+            if (element.children[place] !== node) {
+                element.insertBefore(node, element.children[place] || null);
+            }
+        });
+    };
+    draw();
+
+    return {
+        update: (changed) => {
+            if (!mounted) {
+                throw new Error('A bar was updated after it was unmounted.');
+            }
+            data = Object.assign({}, data, changed);
+            draw();
+        },
+        unmount: () => {
+            mounted = false;
+            nodes.clear();
+            element.textContent = '';
+        }
+    };
+};
+
+/*
+ * How the kit answers require(): 'ready' at once, 'held' once a scenario calls __kit.release(), 'broken' never.
+ * mounts lists every element a bar was mounted in.
+ */
+window.__kit = {mode: 'ready', waiting: [], mounts: [], release: () => {
+    window.__kit.waiting.splice(0).forEach((resolve) => resolve());
+}};
+window.require = (names, resolve, reject) => {
+    const give = () => resolve({mount: (element, callbacks) => {
+        window.__kit.mounts.push(element);
+        return stubMount(element, callbacks);
+    }});
+    if (names.length !== 1 || names[0] !== 'core/esm!@moodle/lms/block_dimensions/bundle' || window.__kit.mode === 'broken') {
+        setTimeout(() => reject(new Error('No such module: ' + names.join(', '))), 0);
+    } else if (window.__kit.mode === 'held') {
+        window.__kit.waiting.push(give);
+    } else {
+        setTimeout(give, 0);
+    }
+};
+
 // The directory the modules are read from, with a trailing slash. scenarios.js reads it too.
 window.srcBase = (new URLSearchParams(location.search).get('src') || '../../amd/src').replace(/\/?$/, '/');
 if (/["<>]/.test(window.srcBase)) {
     throw new Error('Unusable src parameter: ' + window.srcBase);
 }
 
-// Dependencies first: filters.js takes the other three from the shim.
-['state', 'filter_tabs_nav', 'filter_line', 'filters'].forEach((module) => {
+// Dependencies first: filters.js takes the other two from the shim.
+['state', 'filter_bar', 'filters'].forEach((module) => {
     document.write('<script data-module="block_dimensions/' + module + '" src="' + window.srcBase + module
         + '.js"><\/script>');
 });

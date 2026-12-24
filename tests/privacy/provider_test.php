@@ -436,4 +436,29 @@ final class provider_test extends provider_testcase {
             'contextid' => $systemcontext->id,
         ]));
     }
+
+    /**
+     * The plan status a user last chose is declared, and exported for the subject alone.
+     */
+    public function test_the_remembered_plan_status_is_exported(): void {
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $other = $this->getDataGenerator()->create_user();
+        $this->setUser($other);
+        set_user_preference('block_dimensions_planstatus', 'complete', $user);
+
+        $declared = array_map(
+            static fn($item): string => $item->get_name(),
+            provider::get_metadata(new \core_privacy\local\metadata\collection('block_dimensions'))->get_collection()
+        );
+        $this->assertContains('block_dimensions_planstatus', $declared);
+
+        $writer = writer::with_context(context_system::instance());
+        provider::export_user_preferences((int) $other->id);
+        $this->assertFalse($writer->has_any_data());
+
+        provider::export_user_preferences((int) $user->id);
+        $exported = $writer->get_user_preferences('block_dimensions');
+        $this->assertSame('complete', $exported->block_dimensions_planstatus->value);
+    }
 }

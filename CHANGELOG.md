@@ -4,7 +4,28 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- **The two filter bars are the family's shared bar** (2026100518). One compact bar per section: the plan status, the
+  number of cards shown, the favourites star, Filters and the search, each an icon with a tooltip. The search opens in
+  place and keeps its suggestions, the star in force is a chip too, and "Clear all" releases it. A filter with more
+  than eight values is a list with a search of its own. The bar is a generated copy of `local_dimensionskit`
+  (`js/esm/src/dimensionskit/`, `classes/local/dimensionskit/` and the marked block of `styles.css`), never edited here.
+- **The block reopens on the plan status chosen last** (2026100518), while it holds plans. The choice is a user
+  preference, `block_dimensions_planstatus`, declared and exported by the privacy provider.
+
+### Removed
+
+- The four "display mode" settings of the tag filters (2026100518): how a filter is drawn follows from its number of
+  values. The upgrade deletes them, and `block_dimensions_get_block_dataset` no longer returns them.
+
 ### Fixed
+
+- **A horizontal plan card puts its image above the text wherever the card is narrow** (2026100518). It looked at the
+  screen's width, so in a side column of a computer the image kept 180 pixels and left the title and the trail a few
+  letters each.
+- **"Clear all" and a released star show at once** (2026100518) when the block still has cards to fetch, and a failed
+  fetch no longer leaves the star drawn as pressed.
 
 - **A name in a plan card's trail is no longer split inside a word** (2026100517). Core's card lets long words break
   anywhere and the name inherited it, so "Classroom" read "Classroo" and "m". A word wider than its step now ends in an
