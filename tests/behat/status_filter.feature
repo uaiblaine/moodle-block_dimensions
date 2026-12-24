@@ -85,6 +85,6 @@ Feature: The plan status filter keeps the competency cards within reach
     And I choose the "Completed" plan status in the Dimensions block
     And I should see "Induction 2025" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     And I click on "Search competencies" "button" in the ".block_dimensions [data-bar-type=competency]" "css_element"
-    When I set the field "Search competencies…" to "Fire"
+    When I set the field with xpath "//*[@data-bar-type='competency']//input" to "Fire"
     Then I should see "Fire drill" in the ".block_dimensions [data-cards-type=competency]" "css_element"
     And I should not see "Safe lifting"
