@@ -33,13 +33,14 @@ import type {ReactNode} from 'react';
 export type StringKey =
     'allgroupings' | 'alwaysshown' | 'any' | 'cards' | 'clearall' | 'clearfilters' | 'cleartext' | 'columns' | 'columnsets'
     | 'count' | 'defaultcolumns' | 'download' | 'facetchip' | 'favourites' | 'favouritescount' | 'filters' | 'filtersinforce'
-    | 'grouping' | 'list' | 'more' | 'moregrouping' | 'new' | 'nomatch' | 'removefilter' | 'resetwidths' | 'searchchip'
-    | 'searchoptions' | 'show' | 'showcount' | 'startfilter' | 'table' | 'view' | 'viewauto' | 'viewautohint';
+    | 'groupby' | 'grouping' | 'list' | 'more' | 'moregrouping' | 'new' | 'nomatch' | 'organise' | 'removefilter'
+    | 'resetwidths' | 'searchchip' | 'searchoptions' | 'show' | 'showcount' | 'sortby' | 'startfilter' | 'table' | 'view'
+    | 'viewauto' | 'viewautohint';
 
 /** The icons the parts draw; assets::export() renders each one. */
 export type IconKey =
-    'auto' | 'cards' | 'chevron' | 'columns' | 'download' | 'eraser' | 'filter' | 'list' | 'remove' | 'reset' | 'search'
-    | 'star' | 'staron' | 'table' | 'tick';
+    'auto' | 'cards' | 'chevron' | 'columns' | 'download' | 'eraser' | 'filter' | 'list' | 'organise' | 'remove' | 'reset'
+    | 'search' | 'star' | 'staron' | 'table' | 'tick';
 
 /**
  * What assets::export() answers. A surface adds icons of its own under keys of its own, rendered the same way, and
@@ -140,6 +141,15 @@ export interface Column {
     isnew?: boolean;
 }
 
+/** How many of the columns that can be turned off may be shown at once. */
+export interface ColumnLimit {
+    /** With as few as this shown, none of them can be turned off. */
+    least?: number;
+    /** With as many as this shown, no other can be turned on, and the note says why. */
+    most: number;
+    note: string;
+}
+
 export interface Columns {
     catalogue: Column[];
     shown: string[];
@@ -149,12 +159,33 @@ export interface Columns {
     isDefault?: boolean;
     /** Whether the reader has changed a width: without it "Reset column widths" has nothing to do. */
     hasWidths?: boolean;
+    limit?: ColumnLimit;
     /** The columns shown now, in the catalogue's order, the fixed ones included. */
     onChange(shown: string[]): void;
     onSet?(name: string): void;
     onDefault(): void;
     /** Absent: the menu has no "Reset column widths". */
     onResetWidths?(): void;
+}
+
+/** One choice of a group of the Organise menu; icon is a key of the assets' icons. */
+export interface OrganiseChoice {
+    value: string;
+    label: string;
+    icon: string;
+}
+
+/** One independent choice of the Organise menu: how the list is grouped, or its order. */
+export interface OrganiseGroup {
+    value: string;
+    choices: OrganiseChoice[];
+    onChange(value: string): void;
+}
+
+/** How the list is grouped and its order. Choosing in one never changes the other; a group that is absent is not drawn. */
+export interface Organise {
+    group?: OrganiseGroup;
+    sort?: OrganiseGroup;
 }
 
 /** A link of a menu; icon is a key of the assets' icons. */
@@ -245,9 +276,12 @@ export interface FilterBarProps {
     facets?: Facet[];
     values: FacetValues;
     onFacets(next: FacetValues): void;
+    organise?: Organise;
     columns?: Columns;
     view?: View;
     downloads?: Link[];
+    /** The list cannot be downloaded for now (it is not what the bar says): the button keeps its place and opens nothing. */
+    downloadsHeld?: boolean;
     search?: Search;
     extraChips?: Chip[];
     /** At the end of the chips row, which it keeps drawn with no chip. */

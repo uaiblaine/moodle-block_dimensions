@@ -21,6 +21,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The open search of a filter bar no longer closes under who comes back to it** (2026100520): a press elsewhere folds it a
+  moment later, and the fold ran although the reader was already in the field again.
 - **The line of a plan card's trail no longer crosses the check of a completed step** (2026100519), on both card
   layouts.
 - **The whole name of a linked trail step shows without the wait** (2026100519), under the pointer and on keyboard focus:
