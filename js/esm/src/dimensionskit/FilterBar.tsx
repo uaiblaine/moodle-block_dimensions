@@ -181,7 +181,7 @@ export const FilterBar = (props: FilterBarProps): ReactElement => {
     const narrow = useNarrow(root, props.narrow);
     const open = useLayer(id, root);
     const {layer, setLayer, closeLayer} = open;
-    const {searching, openSearch, closeSearch, dropSearch, leaveSearch, escape, button, input} = useSearch(
+    const {searching, openSearch, closeSearch, dropSearch, leaveSearch, keepSearch, escape, button, input} = useSearch(
         root,
         search?.value,
         useCallback(() => setLayer(null), [setLayer]),
@@ -228,9 +228,11 @@ export const FilterBar = (props: FilterBarProps): ReactElement => {
                         id={id}
                         assets={assets}
                         favourites={favourites}
+                        organise={props.organise}
                         columns={props.columns}
                         view={props.view}
                         downloads={props.downloads ?? []}
+                        downloadsHeld={props.downloadsHeld ?? false}
                         inforce={haspanel ? inforce.length : null}
                         filters={filters}
                         {...open}
@@ -248,6 +250,7 @@ export const FilterBar = (props: FilterBarProps): ReactElement => {
                             onEscape={closeSearch}
                             onClose={dropSearch}
                             onLeave={leaveSearch}
+                            onReturn={keepSearch}
                             button={button}
                             input={input}
                         />

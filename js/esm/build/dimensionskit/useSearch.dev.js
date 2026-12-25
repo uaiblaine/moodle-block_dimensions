@@ -89,7 +89,7 @@ const useSearch = /* @__PURE__ */ __name((root, text, closeLayers) => {
       closeSearch();
     }
   }, "escape");
-  return { searching, openSearch, closeSearch, dropSearch, leaveSearch, escape, button, input };
+  return { searching, openSearch, closeSearch, dropSearch, leaveSearch, keepSearch: forget, escape, button, input };
 }, "useSearch");
 export {
   useSearch

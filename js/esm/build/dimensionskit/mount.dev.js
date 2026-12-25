@@ -17,7 +17,7 @@ import { jsxDEV } from "react/jsx-dev-runtime";
 import { createRoot } from "react-dom/client";
 import { FilterBar } from "./FilterBar";
 const ATTRIBUTE = "data-block-dimensions-kit-props";
-const toProps = /* @__PURE__ */ __name(({ scope, favourites, columns, view, search, extraChips, ...data }, callbacks) => ({
+const toProps = /* @__PURE__ */ __name(({ scope, favourites, organise, columns, view, search, extraChips, ...data }, callbacks) => ({
   ...data,
   onFacets: callbacks.onFacets,
   onClearAll: callbacks.onClearAll,
@@ -40,6 +40,28 @@ const toProps = /* @__PURE__ */ __name(({ scope, favourites, columns, view, sear
      * @returns {void}
      */
     onToggle: /* @__PURE__ */ __name(() => callbacks.onFavourites?.(), "onToggle")
+  } : void 0,
+  organise: organise ? {
+    group: organise.group && {
+      ...organise.group,
+      /**
+       * Hand over how the list is grouped.
+       *
+       * @param {string} value The choice.
+       * @returns {void}
+       */
+      onChange: /* @__PURE__ */ __name((value) => callbacks.onGroup?.(value), "onChange")
+    },
+    sort: organise.sort && {
+      ...organise.sort,
+      /**
+       * Hand over the order.
+       *
+       * @param {string} value The choice.
+       * @returns {void}
+       */
+      onChange: /* @__PURE__ */ __name((value) => callbacks.onSort?.(value), "onChange")
+    }
   } : void 0,
   columns: columns ? {
     ...columns,
@@ -111,7 +133,7 @@ const mount = /* @__PURE__ */ __name((element, callbacks) => {
   const root = createRoot(element);
   const draw = /* @__PURE__ */ __name(() => root.render(/* @__PURE__ */ jsxDEV(FilterBar, { ...toProps(data, callbacks) }, void 0, false, {
     fileName: "public/blocks/dimensions/js/esm/src/dimensionskit/mount.tsx",
-    lineNumber: 187,
+    lineNumber: 212,
     columnNumber: 42
   })), "draw");
   draw();

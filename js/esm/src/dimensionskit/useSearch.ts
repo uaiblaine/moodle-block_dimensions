@@ -38,6 +38,8 @@ export type SearchInPlace = {
     /** Close it and leave the focus alone. */
     dropSearch: () => void,
     leaveSearch: (next: Element | null) => void,
+    /** The reader is back in the field: drop the fold that still waits. */
+    keepSearch: () => void,
     /** Escape on any control of the bar, while no layer is open. */
     escape: (event: KeyboardEvent<HTMLElement>) => void,
     button: RefObject<HTMLButtonElement | null>,
@@ -202,5 +204,5 @@ export const useSearch = (root: RefObject<HTMLElement | null>, text: string | un
         }
     };
 
-    return {searching, openSearch, closeSearch, dropSearch, leaveSearch, escape, button, input};
+    return {searching, openSearch, closeSearch, dropSearch, leaveSearch, keepSearch: forget, escape, button, input};
 };
