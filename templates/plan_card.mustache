@@ -31,6 +31,12 @@
     - Trail-marker icons stay aria-hidden; completion status is communicated to
       assistive technology via a visually-hidden suffix ("— completed" /
       "— pending") so the meaning isn't conveyed by colour alone (WCAG 1.4.1).
+    - A linked trail step shows its whole name in a tooltip the stylesheet draws
+      from .trail-tip. The label already holds the same text, so .trail-tip is
+      aria-hidden (generated content counts in a link's name) and the link has no
+      title and no aria-describedby. A step without a link has no tooltip: it
+      lies under the card's stretched link, which takes the pointer, and a click
+      on it opens the plan.
     - Decorative gradient/halftone backgrounds are aria-hidden; only real photo
       images use role="img" with aria-label (WCAG 1.1.1).
     - Tag chips are exposed to AT inside a labelled group (WCAG 1.3.1).
@@ -133,7 +139,8 @@
                         {{#iscompleted}}<i class="fa fa-check-circle"></i>{{/iscompleted}}
                         {{^iscompleted}}<span class="empty-circle"></span>{{/iscompleted}}
                     </span>
-                    <span class="trail-label" title="{{shortname}}">{{shortname}}</span>
+                    <span class="trail-label">{{shortname}}</span>
+                    <span class="trail-tip" data-block-dimensions-tip="{{shortname}}" aria-hidden="true"></span>
                     <span class="visually-hidden"> — {{#iscompleted}}{{#str}}status_completed, block_dimensions{{/str}}{{/iscompleted}}{{^iscompleted}}{{#str}}status_pending, block_dimensions{{/str}}{{/iscompleted}}</span>
                 </a>
                 {{/trailclickable}}
@@ -215,7 +222,8 @@
                         {{#iscompleted}}<i class="fa fa-check-circle"></i>{{/iscompleted}}
                         {{^iscompleted}}<span class="empty-circle"></span>{{/iscompleted}}
                     </span>
-                    <span class="trail-label" title="{{shortname}}">{{shortname}}</span>
+                    <span class="trail-label">{{shortname}}</span>
+                    <span class="trail-tip" data-block-dimensions-tip="{{shortname}}" aria-hidden="true"></span>
                     <span class="visually-hidden"> — {{#iscompleted}}{{#str}}status_completed, block_dimensions{{/str}}{{/iscompleted}}{{^iscompleted}}{{#str}}status_pending, block_dimensions{{/str}}{{/iscompleted}}</span>
                 </a>
                 {{/trailclickable}}
