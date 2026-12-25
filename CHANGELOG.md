@@ -21,6 +21,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The line of a plan card's trail no longer crosses the check of a completed step** (2026100519), on both card
+  layouts.
+- **The whole name of a linked trail step shows without the wait** (2026100519), under the pointer and on keyboard focus:
+  a tooltip of the block's own, after a tenth of a second, instead of the browser's, which took about a second. On keyboard
+  focus the step's name no longer spreads over the card; the tooltip shows it. A trail without links is unchanged.
 - **A horizontal plan card puts its image above the text wherever the card is narrow** (2026100518). It looked at the
   screen's width, so in a side column of a computer the image kept 180 pixels and left the title and the trail a few
   letters each.
