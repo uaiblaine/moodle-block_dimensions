@@ -29,17 +29,18 @@
 
 import {createRoot} from 'react-dom/client';
 import {FilterBar} from './FilterBar';
-import type {Columns, FacetValues, Favourites, FilterBarProps, Scope, Search, Suggestions, View} from './types';
+import type {Columns, FacetValues, Favourites, FilterBarProps, OrganiseGroup, Scope, Search, Suggestions, View} from './types';
 
 /** The attribute that carries the data. */
 const ATTRIBUTE = 'data-block-dimensions-kit-props';
 
 /** The bar's props without a function in them: what JSON can carry. A slot given as null is not drawn. */
 export type BarData = Pick<FilterBarProps, 'id' | 'label' | 'assets' | 'words' | 'count' | 'facets' | 'values' | 'downloads'
-    | 'narrow'> & {
+    | 'downloadsHeld' | 'narrow'> & {
     scope?: Omit<Scope, 'onChange'> | null,
     favourites?: Omit<Favourites, 'onToggle'> | null,
-    columns?: Pick<Columns, 'catalogue' | 'shown' | 'sets' | 'isDefault' | 'hasWidths'> | null,
+    organise?: {group?: Omit<OrganiseGroup, 'onChange'>, sort?: Omit<OrganiseGroup, 'onChange'>} | null,
+    columns?: Pick<Columns, 'catalogue' | 'shown' | 'sets' | 'isDefault' | 'hasWidths' | 'limit'> | null,
     view?: Omit<View, 'onChange'> | null,
     search?: Omit<Search, 'onChange' | 'suggestions'> & {
         suggestions?: Omit<Suggestions, 'onFilter' | 'onItem'>,
@@ -54,6 +55,8 @@ export type BarCallbacks = {
     onClearFilters?: () => void,
     onScope?: (value: string) => void,
     onFavourites?: () => void,
+    onGroup?: (value: string) => void,
+    onSort?: (value: string) => void,
     onColumns?: (shown: string[]) => void,
     onColumnSet?: (name: string) => void,
     onDefaultColumns?: () => void,
@@ -78,7 +81,7 @@ export type BarHandle = {
  * @param {object} callbacks The callbacks.
  * @returns {object} The props.
  */
-const toProps = ({scope, favourites, columns, view, search, extraChips, ...data}: BarData,
+const toProps = ({scope, favourites, organise, columns, view, search, extraChips, ...data}: BarData,
         callbacks: BarCallbacks): FilterBarProps => ({
     ...data,
     onFacets: callbacks.onFacets,
@@ -102,6 +105,28 @@ const toProps = ({scope, favourites, columns, view, search, extraChips, ...data}
          * @returns {void}
          */
         onToggle: () => callbacks.onFavourites?.(),
+    } : undefined,
+    organise: organise ? {
+        group: organise.group && {
+            ...organise.group,
+            /**
+             * Hand over how the list is grouped.
+             *
+             * @param {string} value The choice.
+             * @returns {void}
+             */
+            onChange: (value) => callbacks.onGroup?.(value),
+        },
+        sort: organise.sort && {
+            ...organise.sort,
+            /**
+             * Hand over the order.
+             *
+             * @param {string} value The choice.
+             * @returns {void}
+             */
+            onChange: (value) => callbacks.onSort?.(value),
+        },
     } : undefined,
     columns: columns ? {
         ...columns,

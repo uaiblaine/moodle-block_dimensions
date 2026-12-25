@@ -116,7 +116,7 @@ const FilterBar = /* @__PURE__ */ __name((props) => {
   const narrow = useNarrow(root, props.narrow);
   const open = useLayer(id, root);
   const { layer, setLayer, closeLayer } = open;
-  const { searching, openSearch, closeSearch, dropSearch, leaveSearch, escape, button, input } = useSearch(
+  const { searching, openSearch, closeSearch, dropSearch, leaveSearch, keepSearch, escape, button, input } = useSearch(
     root,
     search?.value,
     useCallback(() => setLayer(null), [setLayer])
@@ -182,9 +182,11 @@ const FilterBar = /* @__PURE__ */ __name((props) => {
                 id,
                 assets,
                 favourites,
+                organise: props.organise,
                 columns: props.columns,
                 view: props.view,
                 downloads: props.downloads ?? [],
+                downloadsHeld: props.downloadsHeld ?? false,
                 inforce: haspanel ? inforce.length : null,
                 filters,
                 ...open
@@ -214,6 +216,7 @@ const FilterBar = /* @__PURE__ */ __name((props) => {
               onEscape: closeSearch,
               onClose: dropSearch,
               onLeave: leaveSearch,
+              onReturn: keepSearch,
               button,
               input
             },
@@ -221,12 +224,12 @@ const FilterBar = /* @__PURE__ */ __name((props) => {
             false,
             {
               fileName: "public/blocks/dimensions/js/esm/src/dimensionskit/FilterBar.tsx",
-              lineNumber: 241,
+              lineNumber: 243,
               columnNumber: 25
             }
           ) }, void 0, false, {
             fileName: "public/blocks/dimensions/js/esm/src/dimensionskit/FilterBar.tsx",
-            lineNumber: 240,
+            lineNumber: 242,
             columnNumber: 21
           }) : null,
           sheet ? createPortal(panel, root.current?.closest(".modal, dialog") ?? document.body) : panel
@@ -248,7 +251,7 @@ const FilterBar = /* @__PURE__ */ __name((props) => {
           false,
           {
             fileName: "public/blocks/dimensions/js/esm/src/dimensionskit/FilterBar.tsx",
-            lineNumber: 260,
+            lineNumber: 263,
             columnNumber: 13
           }
         )

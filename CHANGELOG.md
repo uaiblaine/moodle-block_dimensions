@@ -21,6 +21,8 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The open search of a filter bar no longer closes under who comes back to it** (2026100523): a press elsewhere folds it a
+  moment later, and the fold ran although the reader was already in the field again.
 - **A plans section that failed to load can be reached again** (2026100522). A learner with no favourite, on a block that
   reopened on *Completed* or *In review*, found *Active* empty when the rest of the cards had failed to load, with nothing on
   the page to ask for them. Going back to *Active* now asks for what is missing.

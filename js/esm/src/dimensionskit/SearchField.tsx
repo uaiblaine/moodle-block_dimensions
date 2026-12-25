@@ -49,6 +49,8 @@ type SearchFieldProps = {
     onClose: () => void,
     /** The focus left the field and its eraser, for this element or, when null, for nothing on the page. */
     onLeave: (next: Element | null) => void,
+    /** The focus is in the field, or in its eraser: a fold that waits for an earlier press is not owed any more. */
+    onReturn?: () => void,
     button: RefObject<HTMLButtonElement | null>,
     input: RefObject<HTMLInputElement | null>,
 };
@@ -60,7 +62,7 @@ type SearchFieldProps = {
  * @returns {object} The control.
  */
 export const SearchField = ({assets, id, search, open, narrow = false, onOpen, onEscape, onClose, onLeave,
-        button, input}: SearchFieldProps): ReactElement => {
+        onReturn, button, input}: SearchFieldProps): ReactElement => {
     const wasopen = useRef(open);
     const {offer, listed, active, typed, show, hide, choose, keys} = useSuggestions(search, open, onClose);
     useEffect(() => {
@@ -87,6 +89,7 @@ export const SearchField = ({assets, id, search, open, narrow = false, onOpen, o
     const box = (
         <span
             className="block-dimensions-kit-search-field"
+            onFocus={onReturn}
             onBlur={(event: FocusEvent<HTMLSpanElement>) => {
                 if (!event.currentTarget.contains(event.relatedTarget)) {
                     // It lies over the page and moves nothing, so it does not wait for the click.
