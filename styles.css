@@ -646,7 +646,8 @@ body[data-bs-theme="dark"],
     gap: 0;
     margin-top: 0.5rem;
     padding-top: 0.5rem;
-    overflow-x: auto;
+    /* Never a scroller: the steps always fit (min-width: 0), and overflow on one axis clips the
+       steps' tooltips on the other. */
 }
 
 .block_dimensions .trail-item {
@@ -733,6 +734,21 @@ body[data-bs-theme="dark"],
     color: var(--block-dimensions-success-ink);
 }
 
+/* The glyph's tick is a hole, and the connector runs behind it in the glyph's own colour: a disc of
+   the card's ground fills the hole. It covers the tick and stays 3px inside the glyph's edge, so no
+   pale ring shows where the line meets the circle. A pending step's ring paints its own ground. */
+.block_dimensions .trail-item.completed .trail-marker::before {
+    content: '';
+    position: absolute;
+    top: 4px;
+    left: 4px;
+    z-index: -1;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background-color: var(--block-dimensions-surface);
+}
+
 .block_dimensions .trail-marker .empty-circle {
     width: 14px;
     height: 14px;
@@ -748,8 +764,8 @@ body[data-bs-theme="dark"],
 
 /* Trail label: two lines as wide as the item, at the type floor. It breaks between words, or where the
    page's language hyphenates, and a word wider than the item ends in an ellipsis: overflow-wrap is
-   set here because core's .card hands down break-word. A longer name is whole in the link's title
-   and, on keyboard focus, in place (the .trail-item-link rules). */
+   set here because core's .card hands down break-word. A longer name stays cut here, on keyboard focus
+   too: it is whole in the step's tooltip (TRAIL TOOLTIP below). */
 .block_dimensions .trail-label {
     display: -webkit-box;
     -webkit-line-clamp: 2;
@@ -877,8 +893,6 @@ body[data-bs-theme="dark"],
     gap: 0;
     margin-top: 0.5rem;
     padding-top: 0.5rem;
-    overflow-x: visible;
-    overflow-y: visible;
 }
 
 .block_dimensions .trail-item-vertical {
@@ -991,14 +1005,6 @@ body[data-bs-theme="dark"],
 @media (prefers-reduced-motion: reduce) {
     .block_dimensions .dims-card-access-btn-horizontal {
         transition: none;
-    }
-}
-
-/* Responsive adjustments */
-@media (max-width: 575.98px) {
-    .block_dimensions .competency-trail {
-        overflow-x: auto;
-        flex-wrap: nowrap;
     }
 }
 
@@ -1545,8 +1551,9 @@ body[data-bs-theme="dark"],
    position: absolute over the image, and position: relative would put it back
    in the flow, where the image wrapper's overflow: hidden clips it on the
    horizontal card. card_layout_test pins this. */
+/* A trail link is a flex item, which takes z-index without a position. It must stay unpositioned:
+   its tooltip is placed against the .trail-item around it. */
 .block_dimensions .trail-item-link {
-    position: relative;
     z-index: 2;
 }
 
@@ -1588,18 +1595,159 @@ body[data-bs-theme="dark"],
     text-decoration: underline;
 }
 
-/* The keyboard has no hover: a name cut at two lines is written whole while its link has the focus. */
-.block_dimensions .trail-item-link:focus-visible .trail-label {
-    display: block;
-    overflow-wrap: anywhere;
-    -webkit-line-clamp: none;
-    line-clamp: none;
-}
-
 .block_dimensions .trail-item-link:focus-visible {
     outline: 2px solid var(--block-dimensions-focus-ring);
     outline-offset: 2px;
     border-radius: 4px;
+}
+
+/* ============================================
+   TRAIL TOOLTIP - the whole name of a step
+   ----------------------------------------------
+   The fleet's CSS tooltip (Design System, components/tooltip.md), shown by the whole linked step and drawn
+   on an empty aria-hidden span inside it: generated content counts in a link's accessible name, and
+   the label already says it.
+
+   The card is overflow: hidden, so a balloon has to stay inside it. The containing block is the
+   .trail-item, not the step or the span: a percentage is then a number of steps, and the insets
+   below stretch the room of a balloon to the trail's two ends whatever the card's width.
+   fit-content keeps the balloon within that room, and auto margins place it there without a
+   transform. The room before and after a step is counted for five steps, the most a trail shows.
+   ============================================ */
+.block_dimensions .trail-item {
+    --dims-tip-before: 0%;
+    --dims-tip-after: 0%;
+}
+
+.block_dimensions .trail-item:nth-child(2) {
+    --dims-tip-before: -100%;
+}
+
+.block_dimensions .trail-item:nth-child(3) {
+    --dims-tip-before: -200%;
+}
+
+.block_dimensions .trail-item:nth-child(4) {
+    --dims-tip-before: -300%;
+}
+
+.block_dimensions .trail-item:nth-child(5) {
+    --dims-tip-before: -400%;
+}
+
+.block_dimensions .trail-item:nth-last-child(2) {
+    --dims-tip-after: -100%;
+}
+
+.block_dimensions .trail-item:nth-last-child(3) {
+    --dims-tip-after: -200%;
+}
+
+.block_dimensions .trail-item:nth-last-child(4) {
+    --dims-tip-after: -300%;
+}
+
+.block_dimensions .trail-item:nth-last-child(5) {
+    --dims-tip-after: -400%;
+}
+
+.block_dimensions .trail-tip::before,
+.block_dimensions .trail-tip::after {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+/* The balloon, centred on the middle step. Its least width keeps the arrow of an anchored balloon,
+   1rem from its end, under the shortest name. */
+.block_dimensions .trail-tip::after {
+    content: attr(data-block-dimensions-tip);
+    bottom: calc(100% + 0.5rem);
+    inset-inline: var(--dims-tip-before) var(--dims-tip-after);
+    z-index: 20;
+    box-sizing: border-box;
+    width: fit-content;
+    min-width: 2rem;
+    max-width: 16.25rem;
+    margin-inline: auto;
+    padding: 0.35rem 0.55rem;
+    border-radius: 0.375rem;
+    background: var(--block-dimensions-ink);
+    box-shadow: 0 0.5rem 1rem var(--block-dimensions-shadow);
+    color: var(--block-dimensions-surface);
+    font-size: 0.75rem;
+    font-weight: 400;
+    line-height: 1.35;
+    text-align: center;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+/* The arrow, a 10px box centred on the step. */
+.block_dimensions .trail-tip::before {
+    content: '';
+    bottom: calc(100% - 0.125rem);
+    inset-inline-start: calc(50% - 5px);
+    z-index: 21;
+    border: 5px solid transparent;
+    border-top-color: var(--block-dimensions-ink);
+}
+
+/* The steps before the middle: the balloon starts 1rem before the step's centre and runs on. */
+.block_dimensions .trail-item:first-child:not(:last-child) .trail-tip::after,
+.block_dimensions .trail-item:nth-child(2):nth-last-child(n+3) .trail-tip::after {
+    inset-inline: calc(50% - 1rem) var(--dims-tip-after);
+    margin-inline: 0 auto;
+}
+
+/* The steps after it: the same, mirrored. */
+.block_dimensions .trail-item:last-child:not(:first-child) .trail-tip::after,
+.block_dimensions .trail-item:nth-last-child(2):nth-child(n+3) .trail-tip::after {
+    inset-inline: var(--dims-tip-before) calc(50% - 1rem);
+    margin-inline: auto 0;
+}
+
+/* On the vertical trail a step is a row: the balloon starts with the row and the arrow points at the
+   marker. The row's own 8px padding is the balloon's distance. */
+.block_dimensions .competency-trail-vertical > .trail-item-vertical:nth-child(n) .trail-tip::after {
+    bottom: 100%;
+    inset-inline: 0;
+    margin-inline: 0 auto;
+}
+
+.block_dimensions .trail-item-vertical .trail-tip::before {
+    bottom: calc(100% - 0.625rem);
+    inset-inline-start: 5px;
+}
+
+/* Over the steps and the star beside it while its tooltip shows. */
+.block_dimensions .trail-item-link:hover,
+.block_dimensions .trail-item-link:focus-visible {
+    z-index: 4;
+}
+
+/* The 100ms rest before a tooltip shows is not motion: it holds with less motion too. */
+.block_dimensions .trail-item-link:hover .trail-tip::before,
+.block_dimensions .trail-item-link:hover .trail-tip::after,
+.block_dimensions .trail-item-link:focus-visible .trail-tip::before,
+.block_dimensions .trail-item-link:focus-visible .trail-tip::after {
+    opacity: 1;
+    transition-delay: 100ms;
+}
+
+/* One balloon at a time: under the pointer, the focused neighbour's goes. */
+.block_dimensions .competency-trail:hover .trail-item-link:not(:hover) .trail-tip::before,
+.block_dimensions .competency-trail:hover .trail-item-link:not(:hover) .trail-tip::after {
+    opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+    .block_dimensions .trail-tip::before,
+    .block_dimensions .trail-tip::after {
+        transition-property: opacity;
+        transition-duration: 150ms;
+        transition-timing-function: ease;
+    }
 }
 
 /* ============================================
