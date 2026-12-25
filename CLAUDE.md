@@ -442,12 +442,18 @@ stylelint - they read syntax, and what broke was geometry - and both are now pin
   read a comment naming the selector as though it were the rule.
 - **The trail steps have no least width, so five always fit the card.** `min-width: 60px` overflowed a
   278px card. The label breaks between words or by `hyphens: auto` and ends a longer word in an ellipsis;
-  Chrome does not hyphenate a capitalised English word, so never add another
-  `overflow-wrap` outside the focus rule. The label sets `overflow-wrap: normal` itself because core's `.card` hands
+  Chrome does not hyphenate a capitalised English word, so never add an
+  `overflow-wrap` to it, in any state. The label sets `overflow-wrap: normal` itself because core's `.card` hands
   down `break-word`: measure text inside a real `.card`, not in a bare list.
 - **A trail label is two lines at 0.75rem, as wide as its item, at every width.** Its whole name is the
-  title inside `a.trail-item-link` and un-clamps on `:focus-visible`. With `enable_trail_links` off
-  the items lie under the stretched link, where no hover reaches them, so they carry no title.
+  CSS tooltip of `a.trail-item-link`, drawn on the aria-hidden `span.trail-tip` (generated content counts in a link's
+  accessible name), on hover and keyboard focus. The label itself never un-clamps: the owner had its expansion on
+  focus removed (2026-12-24), leaving only the tooltip. With `enable_trail_links` off the items lie under the stretched
+  link, which takes the pointer, so they carry no tooltip and a click on them opens the plan.
+- **Known limit of the trail tooltip (WCAG 1.4.13):** the balloon is neither hoverable nor dismissible by Escape. It is
+  the Design System's CSS-only tooltip (`pointer-events: none`, no script); changing that starts in `tooltip.md`.
+- **The trail is never a scroller and a trail link is never positioned.** `overflow-x: auto` clips the tooltips above the
+  trail, and their insets are percentages of the `.trail-item`: a positioned link makes them percentages of itself.
 - **A track floor never exceeds the block.** Each grid's floor is `--dims-card-track-min`, always
   `min(<width>, 100%)`, read as `minmax(var(--dims-card-track-min), 1fr)`: the competency grid's
   360px floor overflowed Boost's 315px block drawer. The custom property is not decoration -
