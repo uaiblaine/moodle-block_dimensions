@@ -40,6 +40,9 @@ No database changes.
 
 ### Fixed
 
+- **The shadows are there on a page written right to left.** Core reads the whole stylesheet for such a page and drops a
+  declaration whose colour is written `rgb(0 0 0 / 10%)`. The shadow and veil tokens are written `rgba(0, 0, 0, 0.1)`, the same
+  colour, and a test asks core's own parser about every colour the plugin ships.
 - **Names and tags are plain text on a site that has switched off "Remove HTML tags from all activity names"**
   (`formatstringstriptags`). "R&D" was drawn as `R&amp;D`, and a plan, competency or tag with a tag in its name failed
   the whole response, which left the block empty.
