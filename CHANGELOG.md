@@ -61,6 +61,10 @@ No database changes.
 - **A trail step pressed with Ctrl, Cmd, Shift or Alt opens where the browser puts it** instead of replacing the page.
 - **Each favourite star is named after its card.** Every star of a list read alike, and the name changed with the state.
 - **"View more items" counts what it brings**: a favourite released a moment ago was left out of the count.
+- **A star pressed just before another plan status keeps its new state.** Back on *Active* the plan was drawn with the
+  star it had, and the next press undid what the reader had asked for.
+- **A failed load leaves a way on.** The cards that had arrived before it are drawn, and going back to *Active* asks again
+  for plans that nothing on screen offered.
 - **A released star shows at once** when the block still has cards to fetch, and a failed fetch no longer leaves it drawn
   as pressed.
 - **A press on a card is not lost while a search is open over a narrow line.** The line folded the search as the press
@@ -82,13 +86,12 @@ No database changes.
   the funnel (`fa-filter`) in place of the sliders, and the open search's eraser is a 24 px square at radius
   xs (ink-muted at rest, `surface-alt` ground and `ink` on hover, the icon buttons' focus ring), named "Clear
   text" by a tooltip of its own after 100 ms instead of a `title` attribute.
-- **README**: the same text as `main`, which this branch's code matches. The previous one still
+- **README**: rewritten. The previous one still
   described the filter bar the filter line replaced (the favourites pills, the clear-filters button,
   the mobile toggle). It gains a *Data stored* section (the core `favourite` rows, how long they
   stay, what removes them, what a data request exports and a deletion removes), a *Translations*
   section, and the `block/dimensions:addinstance` default as installed (cloned from
-  `moodle/site:manageblocks`, so manager and editing teacher); its pictures are `main`'s, on
-  Moodle 5.3.
+  `moodle/site:manageblocks`, so manager and editing teacher).
 - Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
   repository: many sites install straight from GitHub. The package for the Moodle plugins
   directory stays English-only and is built apart.

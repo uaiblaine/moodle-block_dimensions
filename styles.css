@@ -670,6 +670,21 @@ body[data-bs-theme="dark"],
     text-align: center;
 }
 
+/* A step's state is said and never drawn. Bootstrap 5 has this utility and Moodle 4.5 has not, and a card that another
+   plugin draws (block_dimensions\plan_cards) stands outside the block's root, which carries the gate of the polyfill
+   that ends this file. On 5.x it says what core's own rule says. */
+.block_dimensions .trail-item .visually-hidden {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    padding: 0;
+    margin: -1px;
+    overflow: hidden;
+    clip: rect(0, 0, 0, 0);
+    white-space: nowrap;
+    border: 0;
+}
+
 .block_dimensions .competency-trail:not(.competency-trail-vertical).has-before .trail-item.first::before {
     content: '';
     position: absolute;

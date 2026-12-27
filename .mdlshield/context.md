@@ -67,7 +67,8 @@ database tables of its own**; the only rows it writes are core favourites and on
   (`sanitize_image_url()`), because Mustache escaping does not protect a CSS context. A new
   style-bound field without one of these is a finding.
 - **Card names are plain text, escaped once by their consumer.** `dataset_provider::format_plain()`
-  calls `format_string()` with `escape => false` in the name's own context (the plan's user
+  goes through `local\plaintext::format()`, which calls `format_string()` with `escape => false` and
+  undoes the escaping `formatstringstriptags` leaves, in the name's own context (the plan's user
   context, the competency's framework context, the template's context), and the templates and
   `filters.js` escape the result with `{{...}}`, `escapeHtml()` or `textContent`. A double stash
   over these names is therefore correct; a triple stash would be a finding.
