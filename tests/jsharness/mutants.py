@@ -1041,6 +1041,30 @@ MUTANTS = [
         lines('                const before = state.chips.find((entry) => entry.label === label);'),
     ),
     mutant(
+        'chip-row-redrawn-without-its-focus', 'filter_line.js', ['chip focus'],
+        'Each paint puts the chips back without their focus.',
+        lines('                quietly(nodes.includes(held) ? held : null);'),
+        lines('                quietly(null);'),
+    ),
+    mutant(
+        'next-chip-not-focused', 'filter_line.js', ['chip focus'],
+        'A chip pressed hands the focus to no other.',
+        lines('            quietly(next ? next.chip : last);'),
+        lines('            quietly(next ? null : last);'),
+    ),
+    mutant(
+        'last-chip-to-the-search', 'filter_line.js', ['chip focus'],
+        'The last filter chip hands the focus to the search.',
+        lines('            const last = entry.release && shown(parts.toggle) ? parts.toggle : focusTarget();'),
+        lines('            const last = focusTarget();'),
+    ),
+    mutant(
+        'combobox-driven-by-core', 'filter_line.js', ['search enter'],
+        'The combobox handler of core takes the keys of the search.',
+        lines("            field.setAttribute('role', 'combobox searchbox');"),
+        lines("            field.setAttribute('role', 'combobox');"),
+    ),
+    mutant(
         'ghost-count-from-the-loaded-plans', 'filters.js', ['ghost count'],
         'The plan ghost card counts the plans not loaded, so a released star is left out.',
         lines("                ? state.totalplans - state.favouriteCountPlan"),
