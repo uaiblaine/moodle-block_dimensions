@@ -136,10 +136,10 @@ missing, so an `amd/src` edit reaches the page only after
 silently tests the old build.
 
 **Run `tests/jsharness/run.sh --mutants` before committing any `amd/src` change.**
-It is a headless-Chromium suite over the real modules (326 checks: web service
+It is a headless-Chromium suite over the real modules (332 checks: web service
 calls stay pending until a scenario settles them, so it reaches orderings Behat
 cannot - a failed switch under a typed search, a retry over a late response),
-and the mutant mode re-breaks every fix it pins (119 mutants) and fails if any
+and the mutant mode re-breaks every fix it pins (122 mutants) and fails if any
 survives or no longer applies. A `NOT APPLIED` line means a guarded pattern moved
 and its mutant must be ported in `tests/jsharness/mutants.py`. It reads `amd/src`
 directly (`runner.py` also copies `filter_line.js`), so it needs no grunt run and says nothing about a stale `amd/build`;
@@ -255,8 +255,10 @@ docs/proposals/              To-be designs and the decisions behind them, one
   - **The last plan status chosen is the only thing remembered** (`block_dimensions_planstatus`, `lib.php`). The first
     request always asks for the opening bucket, and `loadData()` then switches (`openstatus`): the competency cards are
     built from the active plans alone, so opening on another bucket from the server would lose them.
-  - A press that starts a fetch, and a fetch that fails, bring the line's controls in line with the state themselves
-    (`syncControls()`): no render follows until the cards land, if they do.
+  - A press that starts a fetch brings the line's controls in line with the state itself (`syncControls()`): no render
+    follows until the cards land, if they do.
+  - **What the first request left out is asked for again wherever nothing on screen offers it** (`leftOut()`): a load that
+    failed leaves neither a star nor a ghost card, so going to a bucket is the way on.
   - `filter_line.js` is plain AMD `define`, one instance per line (`create()`).
   - Ported from `main` (5.3, stage D2): no 8.3-only syntax, plugin-owned `dims-` class names, no
     Bootstrap data-API; the new tests keep their metadata in docblocks, and every BS5 utility the

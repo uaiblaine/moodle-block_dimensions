@@ -20,7 +20,7 @@ database tables of its own**; the only rows it writes are core favourites and on
   What a user may see of a plan is decided by the core competency API (`api::list_user_plans()`,
   `api::read_plan()`), not by this plugin. One PHP API for other plugins does take one,
   `block_dimensions\plan_cards::for_user()`: it lists the plans core lets the current viewer read of
-  that user, and never reads that user's favourites. Any other code path that reads another user's plan
+  that user, and never reads another user's favourites. Any other code path that reads another user's plan
   or favourites is a finding.
 - Plan names, competency names, tag values and custom field names are untrusted input
   (administrators and teachers set them).
@@ -68,7 +68,8 @@ database tables of its own**; the only rows it writes are core favourites and on
   style-bound field without one of these is a finding.
 - **Card names are plain text, escaped once by their consumer.** `dataset_provider::format_plain()`
   goes through `local\plaintext::format()`, which calls `format_string()` with `escape => false` and
-  undoes the escaping `formatstringstriptags` leaves, in the name's own context (the plan's user
+  makes plain text of the HTML it returns while `formatstringstriptags` is off, in the name's own
+  context (the plan's user
   context, the competency's framework context, the template's context), and the templates and
   `filters.js` escape the result with `{{...}}`, `escapeHtml()` or `textContent`. A double stash
   over these names is therefore correct; a triple stash would be a finding.
