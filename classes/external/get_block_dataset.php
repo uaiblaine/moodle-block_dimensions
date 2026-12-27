@@ -214,8 +214,11 @@ class get_block_dataset extends external_api {
             'ishorizontal' => new external_value(PARAM_BOOL, 'Is horizontal'),
             'isvertical' => new external_value(PARAM_BOOL, 'Is vertical'),
             'isfavourite' => new external_value(PARAM_BOOL, 'Is favourite'),
-            'favouritearialabel' => new external_value(PARAM_TEXT, 'Favourite toggle button accessible name'),
-            'favouritetitle' => new external_value(PARAM_TEXT, 'Favourite toggle button tooltip'),
+            'favouritearialabel' => new external_value(
+                PARAM_TEXT,
+                'Favourite toggle button accessible name: the card name, whatever the state'
+            ),
+            'favouritetitle' => new external_value(PARAM_TEXT, 'Favourite toggle button tooltip: what a press does next'),
         ]);
 
         $competencycard = new external_single_structure([
@@ -242,8 +245,11 @@ class get_block_dataset extends external_api {
                 'Whether the card offers the favourite toggle: favourites are enabled'
             ),
             'isfavourite' => new external_value(PARAM_BOOL, 'Is favourite'),
-            'favouritearialabel' => new external_value(PARAM_TEXT, 'Favourite toggle button accessible name'),
-            'favouritetitle' => new external_value(PARAM_TEXT, 'Favourite toggle button tooltip'),
+            'favouritearialabel' => new external_value(
+                PARAM_TEXT,
+                'Favourite toggle button accessible name: the card name, whatever the state'
+            ),
+            'favouritetitle' => new external_value(PARAM_TEXT, 'Favourite toggle button tooltip: what a press does next'),
         ]);
 
         $filtersettings = new external_single_structure([

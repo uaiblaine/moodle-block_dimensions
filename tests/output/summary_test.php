@@ -108,4 +108,41 @@ final class summary_test extends advanced_testcase {
             $this->assertArrayNotHasKey($gone, $labels);
         }
     }
+
+    /**
+     * Each section carries its own no-result line, hidden, with a button that clears that section.
+     *
+     * The line sits inside the section's landmark, so two buttons with one name are told apart, and
+     * the client shows it by data-section-empty and answers its button by data-empty-clear.
+     *
+     * @return void
+     */
+    public function test_each_section_carries_its_own_no_result_line(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $renderer = $PAGE->get_renderer('block_dimensions');
+
+        $html = $renderer->render_from_template(
+            'block_dimensions/summary',
+            (new summary($user))->export_for_template($renderer)
+        );
+        $document = new \DOMDocument();
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
+        $xpath = new \DOMXPath($document);
+        foreach (['plan', 'competency'] as $type) {
+            $lines = $xpath->query('//nav[ul[@data-cards-type="' . $type . '"]]/div[@data-section-empty]');
+            $this->assertCount(1, $lines, $type);
+            $line = $lines->item(0);
+            $this->assertSame($type, $line->getAttribute('data-section-empty'));
+            $this->assertStringContainsString('display:none', $line->getAttribute('style'));
+            $this->assertStringContainsString(get_string('resultsnonefound', 'block_dimensions'), $line->textContent);
+            $buttons = $xpath->query('.//button[@data-empty-clear="' . $type . '"]', $line);
+            $this->assertCount(1, $buttons, $type);
+            $this->assertSame(get_string('clearfilters', 'block_dimensions'), trim($buttons->item(0)->textContent));
+        }
+        // Control: the block keeps one line of its own, for a learner with no card at all.
+        $this->assertCount(1, $xpath->query('//p[contains(@class, "dims-empty-state")]'));
+    }
 }
