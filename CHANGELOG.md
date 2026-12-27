@@ -4,7 +4,7 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-## [v5.1.0.2] - 2026-12-26
+## [v5.1.0.2] - 2026-12-27
 
 The corrections and improvements the Moodle 5.3 line received since v5.1-r1, carried to this branch. The filter bar of
 the 5.3 line needs Moodle 5.3 and stays there: this branch keeps its filter line, with the same defects corrected.
@@ -62,7 +62,8 @@ No database changes.
 - **Each favourite star is named after its card.** Every star of a list read alike, and the name changed with the state.
 - **"View more items" counts what it brings**: a favourite released a moment ago was left out of the count.
 - **A star pressed just before another plan status keeps its new state.** Back on *Active* the plan was drawn with the
-  star it had, and the next press undid what the reader had asked for.
+  star it had, and the next press undid what the reader had asked for. A reader who is back on *Active* before the
+  answer arrives sees it on the star on screen.
 - **A failed load leaves a way on.** The cards that had arrived before it are drawn, and going back to *Active* asks again
   for plans that nothing on screen offered.
 - **A released star shows at once** when the block still has cards to fetch, and a failed fetch no longer leaves it drawn
