@@ -16,10 +16,12 @@ database tables of its own**; the only rows it writes are core favourites and on
   `moodle/site:manageblocks`) and `block/dimensions:myaddinstance` (default `user`). They only
   control who can place the block. The block is applicable on the site front page, course
   pages and the Dashboard, and renders only for a logged-in non-guest user.
-- Every endpoint answers for **the current user only**: no function takes a user id. What a
-  user may see of a plan is decided by the core competency API (`api::list_user_plans()`,
-  `api::read_plan()`), not by this plugin. A new code path that reads another user's plan or
-  favourites is a finding.
+- Every endpoint answers for **the current user only**: no web service and no page takes a user id.
+  What a user may see of a plan is decided by the core competency API (`api::list_user_plans()`,
+  `api::read_plan()`), not by this plugin. One PHP API for other plugins does take one,
+  `block_dimensions\plan_cards::for_user()`: it lists the plans core lets the current viewer read of
+  that user, and never reads that user's favourites. Any other code path that reads another user's plan
+  or favourites is a finding.
 - Plan names, competency names, tag values and custom field names are untrusted input
   (administrators and teachers set them).
 
@@ -54,7 +56,8 @@ database tables of its own**; the only rows it writes are core favourites and on
 - No tasks, no observers, no file serving, no outbound HTTP and no evaluation of user input.
   SQL uses placeholders.
 - Privacy: a plugin provider with a user-context favourites export and the userlist
-  provider; `db/uninstall.php` removes the plugin's `favourite` rows because core does not.
+  provider, and the export of the one user preference; `db/uninstall.php` removes the plugin's
+  `favourite` rows and that preference because core does not.
 
 ## Facts that look like findings but are by design
 

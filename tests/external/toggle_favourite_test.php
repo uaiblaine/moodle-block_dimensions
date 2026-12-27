@@ -255,6 +255,38 @@ final class toggle_favourite_test extends advanced_testcase {
     }
 
     /**
+     * A plan's link to a competency that is gone lets nobody favourite its id.
+     *
+     * Core refuses to delete a competency a plan holds, so the row goes here as it does in a
+     * damaged site: by itself, the link staying. The control is the same call before it goes.
+     */
+    public function test_execute_refuses_a_link_whose_competency_is_gone(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enable_favourites', 1, 'block_dimensions');
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $planid = $this->create_owned_plan((int) $user->id);
+        $compid = $this->create_competency();
+        $this->getDataGenerator()->get_plugin_generator('core_competency')->create_plan_competency([
+            'planid' => $planid,
+            'competencyid' => $compid,
+        ]);
+
+        $control = $this->call('competency', $compid);
+        $this->assertFalse($control['error'], $control['exception']->message ?? '');
+        $this->assertTrue($control['data']['isfavourite']);
+        $this->assertFalse($this->call('competency', $compid)['data']['isfavourite']);
+
+        $DB->delete_records('competency', ['id' => $compid]);
+        $this->assertTrue($DB->record_exists('competency_plancomp', ['competencyid' => $compid]));
+        $refused = $this->call('competency', $compid);
+        $this->assertTrue($refused['error']);
+        $this->assertSame('invalidparameter', $refused['exception']->errorcode);
+        $this->assertFalse($DB->record_exists('favourite', ['component' => 'block_dimensions', 'itemid' => $compid]));
+    }
+
+    /**
      * A competency is found in the plan it belongs to, whatever keeps that plan's competencies.
      *
      * Core reads them from three places: the plan itself, the plan's template, and, once the plan
