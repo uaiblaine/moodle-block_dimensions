@@ -76,6 +76,7 @@ final class plan_cards {
      * @param bool $favourites Whether to offer the favourite star on one's own list.
      * @return array The cards keyed by plan id, in the order core lists the plans.
      * @throws coding_exception When $layout is none of the above.
+     * @throws \dml_missing_record_exception When $userid is no user, or a deleted one.
      */
     public static function for_user(int $userid, string $layout = '', bool $favourites = false): array {
         $layout = self::resolve_layout($layout);

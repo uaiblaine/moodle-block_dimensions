@@ -72,7 +72,7 @@ No database changes.
 
 - **Fewer statements per plan card.** The contexts, the trails and the images taken from a plan's first competency are
   read in one batch for all the cards drawn, so six plans cost the reads of two. Marking a competency as a favourite looks
-  it up in three statements at most, not in a full read of every plan.
+  it up in four statements at most, not in a full read of every plan.
 - **The headings of the search suggestions are in sentence case**, in the size and weight of a menu's heading.
 - **The README's pictures of the filter line** are the ones taken with it; those of the 5.3 line now show its own bar.
 - **"Clear all" on the chips row has no underline** (2025100604, D175, D176): it reads in the ink at rest
