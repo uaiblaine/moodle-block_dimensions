@@ -111,7 +111,7 @@ own, the open search takes the whole line and the panel is a bottom sheet.
 <img src="docs/screenshots/11-mobile-search.png" alt="On a phone: the plans search open over the whole line with lead typed, suggesting the Leadership filter and one matching plan" width="250">
 </p>
 
-Nothing on the line is remembered between visits.
+The plan status chosen last is the only part of the bar remembered between visits.
 
 
 Favourites
@@ -152,14 +152,14 @@ requiring `local_dimensions` from its branch for the same version:
 
 | Branch | Moodle | Version | Release | Requires `local_dimensions` |
 |---|---|---|---|---|
-| `MOODLE_405_STABLE` | 4.5 LTS | 2024100701 | v4.5-r1 | 2024100700 |
-| `MOODLE_501_STABLE` | 5.1 | 2025100601 | v5.1-r1 | 2025100600 |
-| `MOODLE_502_STABLE` | 5.2 | 2026042001 | v5.2-r1 | 2026042000 |
-| `main` (= `MOODLE_503_STABLE`) | 5.3 | 2026100504 | v5.3-r1 | 2026100500 |
+| `MOODLE_405_STABLE` | 4.5 LTS | 2024100705 | v4.5.0.2 | 2024100724 |
+| `MOODLE_501_STABLE` | 5.1 | 2025100605 | v5.1.0.2 | 2025100624 |
+| `MOODLE_502_STABLE` | 5.2 | 2026042005 | v5.2.0.2 | 2026042024 |
+| `main` (= `MOODLE_503_STABLE`) | 5.3 | 2026100522 | v5.3-r1 | 2026100556 |
 
-The 5.3 line (`main`) takes new work first and uses PHP 8.3 syntax; the other branches carry the
-same features. This README is the same on every branch, and its pictures show `main` on Moodle 5.3.
-Moodle 5.0 has no branch.
+The 5.3 line (`main`) takes new work first and has a filter bar of its own, which needs Moodle 5.3; the
+other three branches carry the same code as each other. Each branch's README describes that branch, and the
+pictures here show `main` on Moodle 5.3. Moodle 5.0 has no branch.
 
 - Core competencies enabled (`core_competency`, with `tool_lp`).
 - [local_dimensions](https://github.com/uaiblaine/moodle-local_dimensions), from the branch for your
@@ -379,8 +379,10 @@ computed per request from core competency data and `local_dimensions` caches.
 
 All of it is covered by the Privacy API, through a link to the core Favourites subsystem and a declared
 user preference: a data request exports the learner's favourites under the block's name, one list per item
-type, and the plan status, and a deletion request removes the favourites, for one learner, for selected learners or for a whole user context.
-The block reads no other user's data and shows no user profile fields.
+type, and the plan status, and a deletion request removes the favourites, for one learner, for selected
+learners or for a whole user context.
+The block shows a user their own plans only, and no user profile fields. `plan_cards` gives another plugin
+the plans of somebody else only as far as Moodle lets the viewer read them.
 
 
 Scheduled tasks
@@ -402,7 +404,7 @@ appears only to a viewer core lets read it, and a viewer core refuses gets an em
   coding exception. With `$favourites` true, and only when `$userid` is the logged-in user and the
   block's favourites are enabled, every card carries the favourite star in its state. On anyone else's
   list no card carries it and their favourites are never read. `tag1` and `tag2` are plain text: escape
-  them once.
+  them once. An id that is no user, or a deleted one, throws core's missing record exception.
 * `plan_cards::tag_filters(): array` lists the tag fields the block offers as plan filters (the settings
   *Enable the plan filter: Tag 1* and *Enable the plan filter: Tag 2*), in order, each `['key' => 'tag1'|'tag2',
   'label' => ...]` with the plain name the block's Filters panel shows. It is empty when the block offers
