@@ -124,13 +124,13 @@ MUTANTS = [
         ),
     ),
     mutant(
-        'no-result-reads-as-no-cards', 'filters.js', ['no-result wording'],
-        'A search hiding every card reads as a dataset with no cards at all.',
+        'no-result-reads-as-no-cards', 'filters.js', ['no-result wording', 'section result'],
+        'A section whose search hides every card says nothing.',
         lines(
-            "            empty.textContent = hasCards ? labels.resultsnonefound : labels.nocompetencies;",
+            "                line.style.display = none ? '' : 'none';",
         ),
         lines(
-            "            empty.textContent = labels.nocompetencies;",
+            "                line.style.display = 'none';",
         ),
     ),
 
@@ -191,13 +191,11 @@ MUTANTS = [
     ),
     mutant(
         'empty-line-while-a-bucket-loads', 'filters.js', ['bucket loading'],
-        'The empty-state line speaks for a bucket that has not arrived.',
+        'A bucket still loading is spoken for as if it had arrived.',
         lines(
-            "        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.",
-            "        if (!state.datasetReady || state.statusLoading) {",
+            "        if (!state.datasetReady || (type === 'plan' && state.statusLoading)) {",
         ),
         lines(
-            "        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.",
             "        if (!state.datasetReady) {",
         ),
     ),
@@ -205,13 +203,11 @@ MUTANTS = [
         'announcement-while-a-bucket-loads', 'filters.js', ['bucket loading'],
         'The results announcement counts the grid of a bucket that has not arrived.',
         lines(
-            "            // loading counts no plan: the render that follows the response announces the real count.",
-            "            if (!state.datasetReady || state.statusLoading) {",
+            "            if (state.statusLoading) {",
+            "                return;",
+            "            }",
         ),
-        lines(
-            "            // loading counts no plan: the render that follows the response announces the real count.",
-            "            if (!state.datasetReady) {",
-        ),
+        '',
     ),
     mutant(
         'stale-bucket-response-applied', 'filters.js', ['retry'],
@@ -345,24 +341,23 @@ MUTANTS = [
         'empty-line-before-the-first-dataset', 'filters.js', ['before the first dataset'],
         'A search typed before the first dataset shows the empty-state line.',
         lines(
-            "        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.",
-            "        if (!state.datasetReady || state.statusLoading) {",
+            "        // Nothing is known before the session's first dataset arrives: the loading line stands in until then.",
+            "        if (!state.datasetReady) {",
+            "            return;",
+            "        }",
         ),
         lines(
-            "        // has no result yet: the loading line, and a bucket's skeleton, stand in until then.",
-            "        if (state.statusLoading) {",
+            "        // Nothing is known before the session's first dataset arrives: the loading line stands in until then.",
         ),
     ),
     mutant(
         'announcement-before-the-first-dataset', 'filters.js', ['before the first dataset'],
         'A search typed before the first dataset announces a result.',
         lines(
-            "            // loading counts no plan: the render that follows the response announces the real count.",
-            "            if (!state.datasetReady || state.statusLoading) {",
+            "        if (!state.datasetReady || (type === 'plan' && state.statusLoading)) {",
         ),
         lines(
-            "            // loading counts no plan: the render that follows the response announces the real count.",
-            "            if (state.statusLoading) {",
+            "        if (type === 'plan' && state.statusLoading) {",
         ),
     ),
 
@@ -406,7 +401,7 @@ MUTANTS = [
         'failed-switch-drops-the-filters', 'filters.js', ['failed switch keeps filters'],
         'A failed switch returns to the bucket left without the filters it had.',
         lines(
-            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;",
             "            /* eslint-disable camelcase */",
             "            state.activeFilters.plan_tag1 = filters.tag1;",
             "            state.activeFilters.plan_tag2 = filters.tag2;",
@@ -418,7 +413,7 @@ MUTANTS = [
         'failed-switch-drops-the-favourites-filter', 'filters.js', ['failed switch keeps filters'],
         'A failed switch restores the tag filters of the bucket left but not its favourites filter.',
         lines(
-            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;",
         ),
         '',
     ),
@@ -444,16 +439,13 @@ MUTANTS = [
     ),
     mutant(
         'failed-switch-fetches-nothing-under-a-search', 'filters.js', ['failed switch under a search'],
-        'A failed switch under a search leaves the Active list at its favourites, so the search misses plans.',
+        'A failed switch leaves the Active list at its favourites, so a search typed meanwhile misses plans.',
         lines(
-            "            if (searched && searchNeedsPlans(state)) {",
-            "                loadGroupDataset(container, state, options, 'plan');",
-            "            } else {",
-            "                loadWhatFavouritesLeftOut(container, state, options);",
-            "            }",
+            "               ghost card to reach the rest. */",
+            "            loadWhatFavouritesLeftOut(container, state, options);",
         ),
         lines(
-            "            loadWhatFavouritesLeftOut(container, state, options);",
+            "               ghost card to reach the rest. */",
         ),
     ),
 
@@ -516,36 +508,21 @@ MUTANTS = [
         'back-on-active-fetches-nothing-under-a-search', 'filters.js', ['back on active under a search'],
         'Back on the kept Active list under a search, the plans it is missing are not fetched.',
         lines(
-            "            if (state.normalizedSearch.plan && searchNeedsPlans(state)) {",
-            "                loadGroupDataset(container, state, options, 'plan');",
-            "            } else {",
-            "                loadWhatFavouritesLeftOut(container, state, options);",
-            "            }",
-            "            return Promise.resolve();",
+            "               loadGroupDataset(). */",
+            "            loadWhatFavouritesLeftOut(container, state, options);",
         ),
         lines(
-            "            loadWhatFavouritesLeftOut(container, state, options);",
-            "            return Promise.resolve();",
+            "               loadGroupDataset(). */",
         ),
     ),
     mutant(
         'any-search-fetches-the-active-plans', 'filters.js', ['back on active under a search'],
         'Back on Active under a search, the plans are fetched even when the list is already whole.',
         lines(
-            "            if (state.normalizedSearch.plan && searchNeedsPlans(state)) {",
-            "                loadGroupDataset(container, state, options, 'plan');",
-            "            } else {",
-            "                loadWhatFavouritesLeftOut(container, state, options);",
-            "            }",
-            "            return Promise.resolve();",
+            "            plans: unoffered('plan') && state.hasnonfavouriteplans",
         ),
         lines(
-            "            if (state.normalizedSearch.plan) {",
-            "                loadGroupDataset(container, state, options, 'plan');",
-            "            } else {",
-            "                loadWhatFavouritesLeftOut(container, state, options);",
-            "            }",
-            "            return Promise.resolve();",
+            "            plans: unoffered('plan')",
         ),
     ),
 
@@ -599,109 +576,84 @@ MUTANTS = [
         'failed-switch-restores-a-disabled-favourites-filter', 'filters.js', ['favourites disabled'],
         'A failed switch restores the favourites filter a response disabled during it.',
         lines(
-            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;",
         ),
         lines(
-            "            state.favouriteFilterActive.plan = filters.favourite;",
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouriteCountPlan > 0;",
         ),
     ),
     mutant(
         'back-on-active-leaves-the-rest-unfetched', 'filters.js', ['favourites disabled'],
-        'Back on the kept Active list with favourites disabled, the plans they left out are not fetched.',
+        'With favourites disabled, the plans they left out are not fetched while another bucket is on screen.',
         lines(
-            "            if (state.normalizedSearch.plan && searchNeedsPlans(state)) {",
-            "                loadGroupDataset(container, state, options, 'plan');",
-            "            } else {",
-            "                loadWhatFavouritesLeftOut(container, state, options);",
-            "            }",
-            "            return Promise.resolve();",
+            "                && (state.planStatus === 'active' || !state.favouritesEnabled),",
         ),
         lines(
-            "            if (state.normalizedSearch.plan && searchNeedsPlans(state)) {",
-            "                loadGroupDataset(container, state, options, 'plan');",
-            "            }",
-            "            return Promise.resolve();",
+            "                && state.planStatus === 'active',",
         ),
     ),
     mutant(
-        'failed-switch-leaves-the-rest-unfetched', 'filters.js', ['favourites disabled'],
-        'A failed switch with favourites disabled leaves the Active list at its favourites.',
+        'failed-switch-leaves-the-rest-unfetched', 'filters.js', ['failed switch under a search', 'back on active under a search', 'rest nobody offers'],
+        'What is missing is fetched only once favourites are disabled.',
         lines(
-            "            if (searched && searchNeedsPlans(state)) {",
-            "                loadGroupDataset(container, state, options, 'plan');",
-            "            } else {",
-            "                loadWhatFavouritesLeftOut(container, state, options);",
-            "            }",
+            "        if (!missing.plans && !missing.competencies) {",
         ),
         lines(
-            "            if (searched && searchNeedsPlans(state)) {",
-            "                loadGroupDataset(container, state, options, 'plan');",
-            "            }",
+            "        if (state.favouritesEnabled || (!missing.plans && !missing.competencies)) {",
         ),
     ),
     mutant(
         'rest-fetched-with-favourites-enabled', 'filters.js', ['favourites disabled'],
-        'What the favourites-only request left out is fetched even while favourites are enabled.',
+        'What the favourites-only request left out is fetched even under a star, whose ghost card offers it.',
         lines(
-            "        if (state.favouritesEnabled || (!plans && !competencies)) {",
+            "        const unoffered = (type) => !state.fullDatasetLoaded[type] && !state.favouriteFilterActive[type];",
         ),
         lines(
-            "        if (!plans && !competencies) {",
+            "        const unoffered = (type) => !state.fullDatasetLoaded[type];",
         ),
     ),
 
     # No "no result" while a pending load can still add cards.
     mutant(
         'empty-line-ignores-pending-loads', 'filters.js', ['pending load holds no-result'],
-        'The empty-state line says no result while a load on its way can still add cards.',
+        'A section says no result while a load on its way can still add its cards.',
         lines(
-            "            if (!canClaimNoResult(container, state)) {",
-            "                return;",
-            "            }",
-            "            // When the search or a filter hides every card, the cards exist: say no result matched.",
+            "                    && canClaimNoResult(container, state, type);",
+            "                line.style.display = none ? '' : 'none';",
         ),
         lines(
-            "            if (!canClaimNoResult(container, state) && !groupLoadCanAddCards(state)) {",
-            "                return;",
-            "            }",
-            "            // When the search or a filter hides every card, the cards exist: say no result matched.",
+            "                    && (canClaimNoResult(container, state, type) || groupLoadCanAddCards(state, type));",
+            "                line.style.display = none ? '' : 'none';",
         ),
     ),
     mutant(
         'announcement-ignores-pending-loads', 'filters.js', ['pending load holds no-result'],
         'The results announcement says no result while a load on its way can still add cards.',
         lines(
-            "                if (!canClaimNoResult(container, state)) {",
-            "                    return;",
-            "                }",
-            "                message = labels.resultsnonefound || '';",
+            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type))) {",
         ),
         lines(
-            "                if (!canClaimNoResult(container, state) && !groupLoadCanAddCards(state)) {",
-            "                    return;",
-            "                }",
-            "                message = labels.resultsnonefound || '';",
+            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type) || groupLoadCanAddCards(state, type))) {",
         ),
     ),
     mutant(
         'pending-plans-hold-every-bucket', 'filters.js', ['pending load holds no-result'],
         'Active plans on their way hold the no-result line of a bucket they cannot reach.',
         lines(
-            "            || (!!state.groupRequests.plan && state.planStatus === 'active');",
+            "        return !!state.groupRequests[type] && (type !== 'plan' || state.planStatus === 'active');",
         ),
         lines(
-            "            || !!state.groupRequests.plan;",
+            "        return !!state.groupRequests[type];",
         ),
     ),
     mutant(
         'pending-competencies-hold-nothing', 'filters.js', ['pending load holds no-result'],
         'Competency cards on their way do not hold the no-result line.',
         lines(
-            "        return !!state.groupRequests.competency",
-            "            || (!!state.groupRequests.plan && state.planStatus === 'active');",
+            "        return !!state.groupRequests[type] && (type !== 'plan' || state.planStatus === 'active');",
         ),
         lines(
-            "        return (!!state.groupRequests.plan && state.planStatus === 'active');",
+            "        return !!state.groupRequests[type] && type === 'plan' && state.planStatus === 'active';",
         ),
     ),
     mutant(
@@ -789,46 +741,30 @@ MUTANTS = [
         'no-result-claimed-under-a-ghost-card', 'filters.js', ['ghost card holds no-result'],
         'canClaimNoResult() ignores a ghost card offering more items.',
         lines(
-            "        const ghostCard = container.querySelector('.dims-ghost-card');",
-            "        if (ghostCard && ghostCard.style.display !== 'none') {",
+            "        if (container.querySelector('.dims-ghost-card[data-ghost-type=\"' + type + '\"]')) {",
             "            return false;",
             "        }",
-            "        return !groupLoadCanAddCards(state);",
         ),
-        lines(
-            "        return !groupLoadCanAddCards(state);",
-        ),
+        '',
     ),
     mutant(
         'empty-line-ignores-the-ghost-card', 'filters.js', ['ghost card holds no-result'],
-        'The empty-state line says no result while a ghost card offers more items.',
+        'A section says no result while its ghost card offers more items.',
         lines(
-            "            if (!canClaimNoResult(container, state)) {",
-            "                return;",
-            "            }",
-            "            // When the search or a filter hides every card, the cards exist: say no result matched.",
+            "                    && canClaimNoResult(container, state, type);",
         ),
         lines(
-            "            if (groupLoadCanAddCards(state)) {",
-            "                return;",
-            "            }",
-            "            // When the search or a filter hides every card, the cards exist: say no result matched.",
+            "                    && !groupLoadCanAddCards(state, type);",
         ),
     ),
     mutant(
         'announcement-ignores-the-ghost-card', 'filters.js', ['ghost card holds no-result'],
         'The results announcement says no result while a ghost card offers more items.',
         lines(
-            "                if (!canClaimNoResult(container, state)) {",
-            "                    return;",
-            "                }",
-            "                message = labels.resultsnonefound || '';",
+            "                if (!TYPES.every((type) => canClaimNoResult(container, state, type))) {",
         ),
         lines(
-            "                if (groupLoadCanAddCards(state)) {",
-            "                    return;",
-            "                }",
-            "                message = labels.resultsnonefound || '';",
+            "                if (TYPES.some((type) => groupLoadCanAddCards(state, type))) {",
         ),
     ),
 
@@ -942,5 +878,443 @@ MUTANTS = [
         lines(
             "                parts.clearall.hidden = chips.length < 1;",
         ),
+    ),
+
+    # The line of a section with no result, and its way out.
+    mutant(
+        'section-line-answers-for-the-block', 'filters.js', ['section result'],
+        'A section says nothing while the other one still shows cards.',
+        lines(
+            "                const none = cardsOf(state.rawDataset, type).length > 0",
+            "                    && cardsOf(state.filteredDataset, type).length === 0",
+        ),
+        lines(
+            "                const none = cardsOf(state.rawDataset, type).length > 0",
+            "                    && TYPES.every((other) => cardsOf(state.filteredDataset, other).length === 0)",
+        ),
+    ),
+    mutant(
+        'section-line-without-cards', 'filters.js', ['no-result wording'],
+        'A dataset with no card at all reads as a search that matched nothing.',
+        lines(
+            "                const none = cardsOf(state.rawDataset, type).length > 0",
+            "                    && cardsOf(state.filteredDataset, type).length === 0",
+        ),
+        lines(
+            "                const none = cardsOf(state.filteredDataset, type).length === 0",
+        ),
+    ),
+    mutant(
+        'section-clear-does-nothing', 'filters.js', ['section result'],
+        '"Clear filters" under a section with no result clears nothing.',
+        lines(
+            "            sectionLine.clearAll();",
+        ),
+        lines(
+            "            sectionLine.repaint();",
+        ),
+    ),
+    mutant(
+        'section-line-outlives-a-retry', 'filters.js', ['section result'],
+        'A retry leaves the line of the session it replaces on screen.',
+        lines(
+            "        container.querySelectorAll('.dims-section-header, .dims-section-empty, .dims-empty-state').forEach((element) => {",
+        ),
+        lines(
+            "        container.querySelectorAll('.dims-section-header, .dims-empty-state').forEach((element) => {",
+        ),
+    ),
+
+    # Where the focus goes when its control leaves.
+    mutant(
+        'star-of-a-card-that-left', 'filters.js', ['favourite focus'],
+        'Removing a favourite under the favourites star drops the focus with the card.',
+        lines(
+            "                    focusNeighbourStar(container, btn, itemtype);",
+        ),
+        lines(
+            "                    // Nowhere.",
+        ),
+    ),
+    mutant(
+        'star-focus-without-the-focus', 'filters.js', ['favourite focus'],
+        'A press that did not hold the focus moves it.',
+        lines(
+            "                const focused = document.activeElement === btn;",
+        ),
+        lines(
+            "                const focused = true;",
+        ),
+    ),
+    mutant(
+        'star-focus-forgets-the-one-before', 'filters.js', ['favourite focus'],
+        'From the last card, the focus does not go to the one before.',
+        lines(
+            "        const item = next || items[items.length - 1];",
+        ),
+        lines(
+            "        const item = next;",
+        ),
+    ),
+    mutant(
+        'last-favourite-drops-the-focus', 'filters.js', ['favourite focus'],
+        'Removing the last favourite redraws the list and drops the focus.',
+        lines(
+            "                        state.focusRequest = {type: itemtype, star: String(itemid)};",
+        ),
+        lines(
+            "                        state.focusRequest = null;",
+        ),
+    ),
+    mutant(
+        'fold-under-the-press', 'filter_line.js', ['press fold'],
+        'The search folds while the press is still down.',
+        lines('            press.after(() => closeSearch(false));'),
+        lines('            closeSearch(false);'),
+    ),
+    mutant(
+        'fold-on-the-release', 'filter_line.js', ['press fold'],
+        'The search folds on the release, before the click.',
+        lines('            timer = window.setTimeout(end, CLICK_WAIT);'),
+        lines('            timer = window.setTimeout(end, 0);'),
+    ),
+    mutant(
+        'fold-never-without-a-click', 'filter_line.js', ['press fold'],
+        'A press that ends in no click leaves the search open.',
+        lines('            timer = window.setTimeout(end, CLICK_WAIT);'),
+        lines('            timer = 0;'),
+    ),
+    mutant(
+        'fold-outlives-the-opening', 'filter_line.js', ['press fold'],
+        'A fold that waited closes the search opened again.',
+        lines('            press.forget();'),
+        lines('            void press;'),
+    ),
+    mutant(
+        'fold-not-on-tab', 'filter_line.js', ['press fold'],
+        'Tab leaves the fold waiting.',
+        lines('                end();'),
+        lines('                void end;'),
+    ),
+    mutant(
+        'chip-drawn-anew-under-its-press', 'filter_line.js', ['press chip'],
+        'Every paint draws new chips, so the fold a press waited for loses it.',
+        lines('                const before = state.chips.find((entry) => entry.key === key && entry.label === label);'),
+        lines('                const before = null;'),
+    ),
+    mutant(
+        'chips-found-by-their-words', 'filter_line.js', ['press chip'],
+        'Two filters with one value share a button.',
+        lines('                const before = state.chips.find((entry) => entry.key === key && entry.label === label);'),
+        lines('                const before = state.chips.find((entry) => entry.label === label);'),
+    ),
+    mutant(
+        'chip-row-redrawn-without-its-focus', 'filter_line.js', ['chip focus'],
+        'Each paint puts the chips back without their focus.',
+        lines('                quietly(nodes.includes(held) ? held : null);'),
+        lines('                quietly(null);'),
+    ),
+    mutant(
+        'next-chip-not-focused', 'filter_line.js', ['chip focus'],
+        'A chip pressed hands the focus to no other.',
+        lines('            quietly(next ? next.chip : last);'),
+        lines('            quietly(next ? null : last);'),
+    ),
+    mutant(
+        'last-chip-to-the-search', 'filter_line.js', ['chip focus'],
+        'The last filter chip hands the focus to the search.',
+        lines('            const last = entry.release && shown(parts.toggle) ? parts.toggle : focusTarget();'),
+        lines('            const last = focusTarget();'),
+    ),
+    mutant(
+        'combobox-driven-by-core', 'filter_line.js', ['search enter'],
+        'The combobox handler of core takes the keys of the search.',
+        lines("            field.setAttribute('role', 'combobox searchbox');"),
+        lines("            field.setAttribute('role', 'combobox');"),
+    ),
+    mutant(
+        'ghost-count-from-the-loaded-plans', 'filters.js', ['ghost count'],
+        'The plan ghost card counts the plans not loaded, so a released star is left out.',
+        lines("                ? state.totalplans - state.favouriteCountPlan"),
+        lines("                ? state.totalplans - state.rawDataset.plancards.length"),
+    ),
+    mutant(
+        'ghost-count-from-the-loaded-competencies', 'filters.js', ['ghost count'],
+        'The competency ghost card counts the cards not loaded, so a released star is left out.',
+        lines("                : state.totalcompetencies - state.favouriteCountCompetency;"),
+        lines("                : state.totalcompetencies - state.rawDataset.competencycards.length;"),
+    ),
+    mutant(
+        'ghost-card-redrawn-drops-the-focus', 'filters.js', ['ghost count'],
+        'A ghost card drawn again loses the focus it had.',
+        lines("                if (heldType === type) {"),
+        lines("                if (heldType === null) {"),
+    ),
+    mutant(
+        'ghost-card-drops-the-focus', 'filters.js', ['ghost focus'],
+        'The ghost card goes and takes the focus with it.',
+        lines(
+            "            syncLines(container, state);",
+            "            settleFocusRequest(container, state);",
+        ),
+        lines(
+            "            syncLines(container, state);",
+        ),
+    ),
+    mutant(
+        'ghost-focus-on-a-known-card', 'filters.js', ['ghost focus'],
+        'The focus goes to a card that was already on screen, not to the first one brought.',
+        lines(
+            "                        known: visibleItems(container, ghostType).map((item) => item.dataset.cardId)",
+        ),
+        lines(
+            "                        known: []",
+        ),
+    ),
+    mutant(
+        'ghost-focus-taken-from-the-reader', 'filters.js', ['ghost focus'],
+        'A reader who moved on while the cards loaded has the focus taken away.',
+        lines(
+            "        if (document.activeElement && document.activeElement !== document.body) {",
+            "            return;",
+            "        }",
+        ),
+        '',
+    ),
+    mutant(
+        'failed-load-keeps-the-focus-request', 'filters.js', ['ghost focus'],
+        'After a failed load, a later render moves a focus nobody asked for.',
+        lines(
+            "                updateEmptyState(container, state, options.labels);",
+            "                settleFocusRequest(container, state);",
+        ),
+        lines(
+            "                updateEmptyState(container, state, options.labels);",
+        ),
+    ),
+
+    # The star's name, and a trail link pressed with a key.
+    mutant(
+        'star-name-follows-the-state', 'filters.js', ['favourite name'],
+        'The star is renamed with its state, losing the name of its card.',
+        lines(
+            "            btn.setAttribute('title', title);",
+        ),
+        lines(
+            "            btn.setAttribute('title', title);",
+            "            btn.setAttribute('aria-label', title);",
+        ),
+    ),
+    mutant(
+        'star-title-lost-on-a-redraw', 'filters.js', ['favourite name'],
+        'A card drawn again says what a press did before, not what it does now.',
+        lines(
+            "                card.favouritetitle = title;",
+        ),
+        lines(
+            "                card.favouritetitle = '';",
+        ),
+    ),
+    mutant(
+        'trail-link-key-taken-over', 'filters.js', ['trail link'],
+        'A trail link pressed with a key navigates this page instead of a new tab.',
+        lines(
+            "                    if (e.ctrlKey || e.metaKey || e.shiftKey || e.altKey) {",
+        ),
+        lines(
+            "                    if (e.ctrlKey && e.metaKey && e.shiftKey && e.altKey) {",
+        ),
+    ),
+
+    # The plan status kept for the next visit, and the star released.
+    mutant(
+        'remembered-bucket-not-opened', 'filters.js', ['remembered bucket'],
+        'The block opens on Active whatever the reader chose last.',
+        lines(
+            "                if (state.planCounts[options.openstatus] > 0) {",
+            "                    pickStatus(container, state, options, options.openstatus);",
+            "                }",
+        ),
+        '',
+    ),
+    mutant(
+        'remembered-bucket-opened-late', 'filters.js', ['remembered bucket'],
+        'The active cards are drawn before the remembered bucket takes over.',
+        lines(
+            "                    pickStatus(container, state, options, options.openstatus);",
+        ),
+        lines(
+            "                    setTimeout(() => pickStatus(container, state, options, options.openstatus), 10);",
+        ),
+    ),
+    mutant(
+        'remembered-bucket-opened-empty', 'filters.js', ['remembered bucket'],
+        'The block opens on a remembered bucket that holds no plan.',
+        lines(
+            "                if (state.planCounts[options.openstatus] > 0) {",
+        ),
+        lines(
+            "                if (options.openstatus) {",
+        ),
+    ),
+    mutant(
+        'remembered-bucket-saved-again', 'filters.js', ['remembered bucket'],
+        'Opening on the remembered bucket saves it as if it had been pressed.',
+        lines(
+            "                    pickStatus(container, state, options, options.openstatus);",
+        ),
+        lines(
+            "                    chooseStatus(container, state, options, options.openstatus);",
+        ),
+    ),
+    mutant(
+        'retry-forgets-the-bucket-pressed', 'filters.js', ['remembered bucket'],
+        'A retry opens on the bucket the page was served with, not on the one pressed since.',
+        lines("        options.openstatus = bucket;"),
+        '',
+    ),
+    mutant(
+        'bucket-pressed-not-saved', 'filters.js', ['status preference'],
+        'The bucket chosen is not remembered.',
+        lines("        UserRepository.setUserPreference('block_dimensions_planstatus', bucket).catch(() => null);"),
+        '',
+    ),
+    mutant(
+        'refused-preference-unhandled', 'filters.js', ['status preference'],
+        'A preference that cannot be kept raises an unhandled rejection.',
+        lines("        UserRepository.setUserPreference('block_dimensions_planstatus', bucket).catch(() => null);"),
+        lines("        UserRepository.setUserPreference('block_dimensions_planstatus', bucket);"),
+    ),
+    mutant(
+        'ignored-press-saved', 'filters.js', ['status preference'],
+        'A bucket pressed while another loads is saved although it is never opened.',
+        lines(
+            "        if (!bucket || bucket === state.planStatus || state.statusLoading) {",
+            "            return;",
+            "        }",
+            "        options.openstatus = bucket;",
+        ),
+        lines(
+            "        if (!bucket || bucket === state.planStatus) {",
+            "            return;",
+            "        }",
+            "        options.openstatus = bucket;",
+        ),
+    ),
+    mutant(
+        'bucket-on-screen-saved', 'filters.js', ['status preference'],
+        'A press on the bucket on screen saves it again.',
+        lines(
+            "        if (!bucket || bucket === state.planStatus || state.statusLoading) {",
+            "            return;",
+            "        }",
+            "        options.openstatus = bucket;",
+        ),
+        lines(
+            "        if (state.statusLoading) {",
+            "            return;",
+            "        }",
+            "        options.openstatus = bucket;",
+        ),
+    ),
+    mutant(
+        'suggested-bucket-not-saved', 'filters.js', ['status preference'],
+        'A bucket chosen among the suggestions is not remembered.',
+        lines(
+            "                                apply: () => chooseStatus(container, state, options, pill.dataset.statusFilter)",
+        ),
+        lines(
+            "                                apply: () => pickStatus(container, state, options, pill.dataset.statusFilter)",
+        ),
+    ),
+    mutant(
+        'released-star-drawn-pressed', 'filters.js', ['released star'],
+        'A star released stays drawn as pressed until the cards it asked for land.',
+        lines(
+            "        // The press shows at once; the cards follow with the response.",
+            "        syncControls(container, state);",
+        ),
+        lines(
+            "        // The press shows at once; the cards follow with the response.",
+        ),
+    ),
+    mutant(
+        'plans-fetched-under-another-bucket', 'filters.js', ['rest nobody offers'],
+        'The active plans are fetched while another bucket is on screen, where they are not missed.',
+        lines(
+            "                && (state.planStatus === 'active' || !state.favouritesEnabled),",
+        ),
+        lines(
+            "                && true,",
+        ),
+    ),
+    mutant(
+        'failed-first-rest-draws-nothing', 'filters.js', ['failed rest'],
+        'The cards of the first dataset are never drawn when the load of the rest fails.',
+        lines(
+            "                if (!TYPES.some((type) => state.cardsRendered[type])) {",
+        ),
+        lines(
+            "                if (state.cardsRendered.nothing) {",
+        ),
+    ),
+    mutant(
+        'kept-plan-star-stale', 'filters.js', ['kept star'],
+        'A plan starred just before a bucket switch comes back with the star it had.',
+        lines(
+            "            const kept = itemtype === 'plan' ? state.statusCards.active : state.rawDataset.competencycards;",
+        ),
+        lines(
+            "            const kept = itemtype === 'plan' ? state.rawDataset.plancards : state.rawDataset.competencycards;",
+        ),
+    ),
+    mutant(
+        'failed-rest-claims-emptiness', 'filters.js', ['failed rest'],
+        'A list known to miss every card is said to be empty after its load failed.',
+        lines(
+            "        if (misses && cardsOf(state.rawDataset, type).length === 0) {",
+        ),
+        lines(
+            "        if (false) {",
+        ),
+    ),
+    mutant(
+        'answered-error-stays', 'filters.js', ['rest nobody offers'],
+        'The error of a failed load stays over the cards a later one brought.',
+        lines(
+            "                if (state.restFailed && !leftOut(state).plans && !leftOut(state).competencies) {",
+        ),
+        lines(
+            "                if (false) {",
+        ),
+    ),
+    mutant(
+        'bucket-error-taken-away', 'filters.js', ['kept star'],
+        'The error of a failed bucket goes when the load of the rest lands.',
+        lines(
+            "                if (state.restFailed && !leftOut(state).plans && !leftOut(state).competencies) {",
+        ),
+        lines(
+            "                if (!leftOut(state).plans && !leftOut(state).competencies) {",
+        ),
+    ),
+    mutant(
+        'failed-switch-back-under-no-star', 'filters.js', ['kept star'],
+        'Active comes back under a favourites filter with no star to leave it by.',
+        lines(
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;",
+        ),
+        lines(
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
+        ),
+    ),
+    mutant(
+        'answered-error-takes-the-focus', 'filters.js', ['rest nobody offers'],
+        'The error goes by itself and takes the focus of a reader on Retry with it.',
+        lines(
+            "                        // The reader was on Retry, which goes with the error (WCAG 2.4.3).",
+            "                        focusBlock(container);",
+        ),
+        '',
     ),
 ]

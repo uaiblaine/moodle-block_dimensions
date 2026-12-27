@@ -17,7 +17,8 @@ tags, colours, trail data) comes from that plugin's MUC caches
 (`competency_metadata_cache`, `template_metadata_cache`, `plan_trail_cache`).
 It defines **no database tables of its own** (`db/` has no `install.xml`); the
 only persistent data it produces is **favourites in the core `favourite`
-table** under component `block_dimensions`. Depends on `tool_lp` (core) and
+table** under component `block_dimensions` and one user preference,
+`block_dimensions_planstatus`. Depends on `tool_lp` (core) and
 `local_dimensions` (`version.php` `$plugin->dependencies`).
 
 **One branch per Moodle version** (since v*-r1, 2026-10-15), each `$plugin->supported = [N, N]`
@@ -135,10 +136,10 @@ missing, so an `amd/src` edit reaches the page only after
 silently tests the old build.
 
 **Run `tests/jsharness/run.sh --mutants` before committing any `amd/src` change.**
-It is a headless-Chromium suite over the real modules (228 checks: web service
+It is a headless-Chromium suite over the real modules (333 checks: web service
 calls stay pending until a scenario settles them, so it reaches orderings Behat
 cannot - a failed switch under a typed search, a retry over a late response),
-and the mutant mode re-breaks every fix it pins (75 mutants) and fails if any
+and the mutant mode re-breaks every fix it pins (123 mutants) and fails if any
 survives or no longer applies. A `NOT APPLIED` line means a guarded pattern moved
 and its mutant must be ported in `tests/jsharness/mutants.py`. It reads `amd/src`
 directly (`runner.py` also copies `filter_line.js`), so it needs no grunt run and says nothing about a stale `amd/build`;
@@ -171,6 +172,19 @@ classes/
   local/dataset_provider.php Builds the whole dataset: plan cards, competency
                              cards, trail windowing, favourites, UI config.
                              Owns sanitize_color()/sanitize_image_url()
+  plan_cards.php             The plugin's public API for other plugins (the theme's learning
+                             plans page): for_user(), site_layout(), item_classes(),
+                             tag_filters() and the constants LAYOUT_VERTICAL, LAYOUT_HORIZONTAL,
+                             HOST_CLASS, TEMPLATE, STAR_MODULE are a contract another plugin
+                             compiles against: change none lightly. get_plan_cards() adds no card
+                             key the WS allowlist lacks, shows "view" wording on another user's
+                             plans and on drafts, and offers the star only for the flag AND the
+                             session user's own list AND favourites enabled, reading the session
+                             user's favourites once; otherwise it never reads favourites.
+                             tag_filters() reads get_ui_config()'s plan filtersettings, as the
+                             panel does. item_classes() and filters.js spell the same classes
+                             (plan_cards_test holds it)
+  local/plaintext.php        Names and tag values as plain text, whatever formatstringstriptags says
   local/bootstrap.php        Bootstrap major-version marker for the block's own
                              root element — gates the BS4 polyfill in styles.css
   local/colour_mode.php      Constants only: the attribute names in the family's
@@ -197,7 +211,10 @@ templates/                   summary (server-rendered shell), page (the
                              filter line per section)
 amd/src/                     filters.js (fetch + render), state.js (pure state
                              fns), filter_tabs_nav.js, filter_line.js (the
-                             line's presentation) — plain AMD, NOT ESM here
+                             line's presentation) — plain AMD, NOT ESM here;
+                             favourite_star.js is the one ES module: the star of a
+                             card outside the block, one document listener that
+                             skips .block-dimensions-content (filters.js owns those)
 amd/build/                   Committed minified output (grunt) — keep in sync
 lang/{en,pt_br}/             Both kept in sync, alphabetically sorted
 tests/                       PHPUnit: dataset_provider (double pattern),
@@ -222,6 +239,10 @@ docs/proposals/              To-be designs and the decisions behind them, one
 
 ## Architecture gotchas
 
+- **What the 5.3 line has and this branch has not.** The filter bar of `local_dimensionskit` (React), the family's colour
+  tokens and PHP 8.3 constructs. A fix behind one of them is written again in this branch's code, never by carrying the kit.
+- **`core/ajax` rejects with a bare string here** (`''` for a lost connection), on which `Notification.exception()` throws
+  and shows nothing: hand it an object (`favourite_star.js` `asError()`), or handle the failure without it.
 - **Filter line** (`moodle-dev/docs/filter-line/CONTRACT.md`): `amd/src/filter_line.js` presents
   and folds, `filters.js` filters and supplies the hooks (`filters()`, `items()`, ...); every hook is a data attribute of
   `templates/filter_line.mustache`, pinned by `filter_line_markup_test` and
@@ -230,7 +251,14 @@ docs/proposals/              To-be designs and the decisions behind them, one
     its own width.
   - A section's search reaches only its own cards. Typing releases that section's star, so a
     search reaches every card, keeping the two-phase rule.
-  - Line controls are 44px. Nothing is remembered between visits.
+  - Line controls are 44px.
+  - **The last plan status chosen is the only thing remembered** (`block_dimensions_planstatus`, `lib.php`). The first
+    request always asks for the opening bucket, and `loadData()` then switches (`openstatus`): the competency cards are
+    built from the active plans alone, so opening on another bucket from the server would lose them.
+  - A press that starts a fetch brings the line's controls in line with the state itself (`syncControls()`): no render
+    follows until the cards land, if they do.
+  - **What the first request left out is asked for again wherever nothing on screen offers it** (`leftOut()`): a load that
+    failed leaves neither a star nor a ghost card, so going to a bucket is the way on.
   - `filter_line.js` is plain AMD `define`, one instance per line (`create()`).
   - Ported from `main` (5.3, stage D2): no 8.3-only syntax, plugin-owned `dims-` class names, no
     Bootstrap data-API; the new tests keep their metadata in docblocks, and every BS5 utility the
@@ -364,16 +392,29 @@ than quietly serving the active one. Facts worth keeping:
   behind; the function also drops both favourites filters when a response says favourites are off,
   and `loadWhatFavouritesLeftOut()` then fetches whatever the favourites-only request left out.
 - **One group load at a time, and no "no result" while one is pending.** A load of a group
-  already in flight is reused, not sent again, and `canClaimNoResult()` decides for both the
-  visible empty line and the results announcement: never while a ghost card offers more, nor
-  while a pending load can still add cards. Only `[data-results-status]` is a live region; the
-  visible empty line is not, or a search that found nothing was announced twice.
+  already in flight is reused, not sent again, and `canClaimNoResult(container, state, type)` decides, per section,
+  for the section's own no-result line (`[data-section-empty]`) and the results announcement: never while that
+  section's ghost card offers more, nor while a pending load can still add its cards. `.dims-empty-state` speaks for
+  the whole block and only when neither section holds a card. Only `[data-results-status]` is a live region; the
+  visible lines are not, or a search that found nothing was announced twice.
+- **The ghost card counts from the favourites, never from the cards loaded.** A released star's card is
+  still loaded, and the ghost card brings it back too.
+- **A control that leaves hands the focus on.** A removed favourite goes to the next card's star
+  (`focusNeighbourStar()`); a list drawn again after a load gives the focus back through
+  `state.focusRequest` (`settleFocusRequest()`), which does nothing once the reader has moved on.
+  Both act only when the control held the focus, so a mouse press moves nothing.
 - **The bucket loading line names the bucket** (`statusloadingactive` / `statusloadingreview` /
   `statusloadingcomplete`, all shipped in `labelsjson`).
 - **Retry starts a new client session.** `loadData()` rebuilds the state through
   `state.js resetSession()` (keeping only the search term and server settings), `resetView()`
   empties both lists and filter hosts, and every response or failure from the replaced session is
   dropped. Without that a retry after any error could keep the loading line up forever.
+- **What the drawn cards need is read before the loop.** `prefetch_plan_card_data()` batches the template
+  and framework contexts and the fallback images of exactly the plans about to be drawn; a new
+  per-card read belongs there, and `test_plan_cards_cost_the_same_reads_for_two_plans_and_for_six`
+  counts it, with the trails cached and cold. The trails come from `plan_trail_cache::get_many()`
+  (which this branch's `local_dimensions` has since its release `v4.5.0.2`, `v5.1.0.2` or `v5.2.0.2`, hence the dependency); when that one read fails, each card reads
+  its own trail, so a plan that cannot be read costs no other card anything.
 - **The counts are nearly free, and they count what the grid will show.** The provider already
   holds the whole plan list; the active count also needs the active plans' template display mode,
   read in one batch through `template_metadata_cache::get_metadata_for_many()`
@@ -409,6 +450,20 @@ stylelint - they read syntax, and what broke was geometry - and both are now pin
   wrapper's `overflow: hidden` cut the pills in half on the horizontal card. Put stacking in that
   rule, never position. The test strips CSS comments before matching, because its own first draft
   read a comment naming the selector as though it were the rule.
+- **The trail steps have no least width, so five always fit the card.** `min-width: 60px` overflowed a
+  278px card. The label breaks between words or by `hyphens: auto` and ends a longer word in an ellipsis;
+  Chrome does not hyphenate a capitalised English word, so never add an
+  `overflow-wrap` to it, in any state. The label sets `overflow-wrap: normal` itself because core's `.card` hands
+  down `break-word`: measure text inside a real `.card`, not in a bare list.
+- **A trail label is two lines at 0.75rem, as wide as its item, at every width.** Its whole name is the
+  CSS tooltip of `a.trail-item-link`, drawn on the aria-hidden `span.trail-tip` (generated content counts in a link's
+  accessible name), on hover and keyboard focus. The label itself never un-clamps: the owner had its expansion on
+  focus removed (2026-12-24), leaving only the tooltip. With `enable_trail_links` off the items lie under the stretched
+  link, which takes the pointer, so they carry no tooltip and a click on them opens the plan.
+- **Known limit of the trail tooltip (WCAG 1.4.13):** the balloon is neither hoverable nor dismissible by Escape. It is
+  the Design System's CSS-only tooltip (`pointer-events: none`, no script); changing that starts in `tooltip.md`.
+- **The trail is never a scroller and a trail link is never positioned.** `overflow-x: auto` clips the tooltips above the
+  trail, and their insets are percentages of the `.trail-item`: a positioned link makes them percentages of itself.
 - **A track floor never exceeds the block.** Each grid's floor is `--dims-card-track-min`, always
   `min(<width>, 100%)`, read as `minmax(var(--dims-card-track-min), 1fr)`: the competency grid's
   360px floor overflowed Boost's 315px block drawer. The custom property is not decoration -
@@ -527,7 +582,9 @@ the block's lifecycle at which it could work, and a helper that silently does
 nothing is worse than an absent one. It is safe here specifically because the
 block renders nothing outside its own subtree — no `core/modal`, no
 `document.body` append — so there is no node a body class would have reached
-that the root class does not.
+that the root class does not. The one exception is a plan card another plugin
+draws (`plan_cards`), outside that root: the one Bootstrap 5 utility it uses has
+a rule of its own beside `.trail-item`, held by `card_layout_test`.
 
 Add a family to the polyfill *before* using its BS5 name;
 `bootstrap_compat_test` fails the build on a BS5 utility the polyfill does not
@@ -620,13 +677,20 @@ web service also ignores `favouritesonly` while favourites are disabled.
 (`dataset_provider::lists_item()`: a plan `api::list_user_plans()` returns, or a
 competency of one of those plans), with one message for a missing and a hidden
 id, so the call reveals no ids; removing needs no check, so a favourite the
-block stopped listing stays removable — keep both halves.
+block stopped listing stays removable — keep both halves. The competency half asks core's three
+sources (`competency_plancomp`, `competency_templatecomp`, `competency_usercompplan` for a completed
+plan) in one statement each, in the split of `plan::get_competencies()`.
+A star's accessible name is `favouritename` with the card's name and never changes; `aria-pressed` is
+the state and `favouritetitle` the action, so no client may write `aria-label` on it.
 
 ### External functions
 `validate_parameters()` → `require_login()` + guest rejection →
 `validate_context(context_user)`. Register in `db/services.php`
 (`ajax => true`) — **services install only on upgrade, so a new/changed
 function needs a `version.php` bump.**
+
+`set_return_context` stores nothing for a plan that is not the caller's own: `api::read_plan()` also
+admits a reviewer, and `local_dimensions`' pages store the button for the learner alone.
 
 ## Coding style
 
@@ -744,9 +808,9 @@ competency cards from the active bucket) and `card_filters.feature` (4: a search
 that matches nothing says so; returning to Active keeps the favourites view and
 its ghost card; a tag value holding a double quote survives a filter panel rebuild;
 returning to Active under a search finds the plans the favourites view left out) and
-`filter_line.feature` (3: each section searches its own cards; a tag picked in the Filters panel
+`filter_line.feature` (4: each section searches its own cards; a tag picked in the Filters panel
 shows as a chip that drops it; a section's star shows its favourites alone and releases to every
-card), plus the step-definition context
+card; the block reopens on the plan status chosen last), plus the step-definition context
 `tests/behat/behat_block_dimensions.php`. Run a feature locally with the
 **absolute container path** — the relative forms match nothing:
 

@@ -1325,8 +1325,40 @@ final class dataset_provider_test extends advanced_testcase {
         $this->assertFalse($card['showfavourite']);
         // The return structure declares the other favourite fields as required, so they stay.
         $this->assertFalse($card['isfavourite']);
-        $this->assertSame(get_string('addtofavourites', 'block_dimensions'), $card['favouritearialabel']);
-        $this->assertSame($card['favouritearialabel'], $card['favouritetitle']);
+        $this->assertSame(get_string('favouritename', 'block_dimensions', 'Fake competency'), $card['favouritearialabel']);
+        $this->assertSame(get_string('addtofavourites', 'block_dimensions'), $card['favouritetitle']);
+    }
+
+    /**
+     * A star's accessible name says which card it belongs to and stays the same when it is pressed.
+     *
+     * aria-pressed carries the state, so a name that changed with it would be read as "remove,
+     * pressed", and one without the card's name makes every star of the list read alike. The title
+     * keeps the action, which does change.
+     */
+    public function test_the_favourite_star_is_named_after_its_card_whatever_its_state(): void {
+        $this->resetAfterTest();
+        set_config('enable_favourites', 1, 'block_dimensions');
+        ['user' => $user, 'compid' => $compid, 'othercompid' => $othercompid] = $this->seed_plan_and_competency_bucket();
+        $usercontext = \context_user::instance($user->id);
+        \core_favourites\service_factory::get_service_for_user_context($usercontext)
+            ->create_favourite('block_dimensions', 'competency', $compid, $usercontext);
+        $this->setUser($user);
+
+        $result = (new dataset_provider((int) $user->id))->get_dataset(false, '', dataset_provider::BUCKET_ACTIVE);
+        $cards = array_merge($result['plancards'], $result['competencycards']);
+        $this->assertCount(3, $cards, 'the fixture must produce one plan and two competency cards');
+        $titles = [];
+        foreach ($cards as $card) {
+            $this->assertSame(
+                get_string('favouritename', 'block_dimensions', $card['name']),
+                $card['favouritearialabel']
+            );
+            $this->assertStringContainsString($card['name'], $card['favouritearialabel']);
+            $titles[$card['id']] = $card['favouritetitle'];
+        }
+        $this->assertSame(get_string('removefromfavourites', 'block_dimensions'), $titles[$compid]);
+        $this->assertSame(get_string('addtofavourites', 'block_dimensions'), $titles[$othercompid]);
     }
 
     /**
@@ -1525,6 +1557,315 @@ final class dataset_provider_test extends advanced_testcase {
         $this->assertFalse($emptycard['hastrail']);
         $this->assertSame([], $emptycard['trail']);
         $this->assertSame('0 ' . get_string('competency_count_suffix', 'block_dimensions'), $emptycard['competencycounttext']);
+    }
+
+    /**
+     * The button of a plan card reads the whole plan, not the five trail items the card shows.
+     *
+     * Eight competencies: the first three pending, the last five completed. The trail window is
+     * the last five, all completed, so deciding on the window reads "Access" on a plan with work left.
+     * The control completes the first three too, and the same card then reads "Access".
+     */
+    public function test_plan_card_continues_a_plan_whose_pending_items_are_outside_the_trail(): void {
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'core_competency');
+        $generator = $this->getDataGenerator();
+        $competency = $generator->get_plugin_generator('core_competency');
+        $user = $generator->create_user();
+
+        $build = function (int $firstcompleted) use ($competency, $user): array {
+            $framework = $competency->create_framework();
+            $plan = $competency->create_plan(['userid' => $user->id, 'status' => plan::STATUS_ACTIVE]);
+            for ($i = 1; $i <= 8; $i++) {
+                $comp = $competency->create_competency(['competencyframeworkid' => $framework->get('id')]);
+                $competency->create_plan_competency([
+                    'planid' => $plan->get('id'),
+                    'competencyid' => $comp->get('id'),
+                    'sortorder' => $i,
+                ]);
+                if ($i >= $firstcompleted) {
+                    $competency->create_user_competency([
+                        'userid' => $user->id,
+                        'competencyid' => $comp->get('id'),
+                        'proficiency' => true,
+                        'grade' => 1,
+                    ]);
+                }
+            }
+            $this->setUser($user);
+            $cards = (new dataset_provider((int) $user->id))
+                ->get_dataset(false, 'plan', dataset_provider::BUCKET_ACTIVE)['plancards'];
+
+            return array_column($cards, null, 'id')[(int) $plan->get('id')];
+        };
+
+        $card = $build(4);
+        $this->assertCount(5, $card['trail']);
+        $this->assertSame([true], array_values(array_unique(array_column($card['trail'], 'iscompleted'))));
+        $this->assertTrue($card['hasitemsbeforetrail'], 'the pending items must be outside the window');
+        $this->assertSame(get_string('continuecard', 'block_dimensions'), $card['buttonlabel']);
+
+        // Control: with nothing left to do the same window reads "Access".
+        $this->assertSame(get_string('accesscard', 'block_dimensions'), $build(1)['buttonlabel']);
+    }
+
+    /**
+     * Drawing more plan cards costs no more statements, with their trails cached or not.
+     *
+     * Every plan has its own template with a custom type, its own framework in its own category
+     * context and no image of its own: the facts each card used to read by itself. The contexts and
+     * the competency metadata are cold in every measurement, the trails in half of them, where
+     * a control shows that the trails were read again.
+     */
+    public function test_plan_cards_cost_the_same_reads_for_two_plans_and_for_six(): void {
+        global $DB;
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'core_competency');
+
+        $measure = function (int $plans, string $method, bool $coldtrails) use ($DB): int {
+            $generator = $this->getDataGenerator();
+            $competency = $generator->get_plugin_generator('core_competency');
+            $user = $generator->create_user();
+            for ($i = 0; $i < $plans; $i++) {
+                $context = \context_coursecat::instance($generator->create_category()->id);
+                $framework = $competency->create_framework(['contextid' => $context->id]);
+                $comp = $competency->create_competency(['competencyframeworkid' => $framework->get('id')]);
+                $template = $competency->create_template(['contextid' => $context->id]);
+                $templateid = (int) $template->get('id');
+                $this->set_template_field($templateid, constants::CFIELD_TYPE, 1);
+                $this->set_template_field($templateid, constants::CFIELD_DISPLAYMODE, constants::DISPLAYMODE_PLAN);
+                $competency->create_template_competency([
+                    'templateid' => $templateid,
+                    'competencyid' => $comp->get('id'),
+                ]);
+                $competency->create_plan([
+                    'userid' => $user->id,
+                    'templateid' => $templateid,
+                    'status' => plan::STATUS_ACTIVE,
+                ]);
+            }
+            $this->setUser($user);
+            $run = static function (dataset_provider $provider) use ($method): array {
+                return $method === 'get_dataset'
+                    ? $provider->get_dataset(false, 'plan', dataset_provider::BUCKET_ACTIVE)['plancards']
+                    : $provider->get_plan_cards();
+            };
+            // Warms the trails, the template metadata and every per-request static.
+            $this->assertCount($plans, $run(new dataset_provider((int) $user->id)));
+
+            \core\context_helper::reset_caches();
+            \cache::make('local_dimensions', 'competency_metadata')->purge();
+            \context_system::instance();
+            \context_user::instance($user->id);
+            if ($coldtrails) {
+                \cache::make('local_dimensions', 'plan_trail')->purge();
+            }
+            $provider = new dataset_provider((int) $user->id);
+            $before = $DB->perf_get_reads();
+            $cards = $run($provider);
+            $reads = $DB->perf_get_reads() - $before;
+
+            // The names below come from the facts that are counted, so the cards were really built.
+            $this->assertCount($plans, $cards);
+            foreach ($cards as $card) {
+                $this->assertSame('1 Activities', $card['competencycounttext']);
+                $this->assertCount(1, $card['trail']);
+            }
+
+            return $reads;
+        };
+
+        foreach (['get_dataset', 'get_plan_cards'] as $method) {
+            $warm = $measure(2, $method, false);
+            $this->assertSame($warm, $measure(6, $method, false), $method . ' reads grow with the number of plans');
+            $cold = $measure(2, $method, true);
+            $this->assertSame($cold, $measure(6, $method, true), $method . ' reads grow with the number of cold trails');
+            $this->assertSame($warm + 1, $cold, 'one statement reads the cold trails of the plans based on templates');
+        }
+    }
+
+    /**
+     * Read together, a completed plan keeps the trail core archived and the others their live one.
+     *
+     * The completed plan's live list was changed after it was completed, so the archive and the live
+     * tables name different competencies.
+     */
+    public function test_a_batch_of_trails_reads_each_plan_from_its_own_source(): void {
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'core_competency');
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $user = $this->getDataGenerator()->create_user();
+        $frameworkid = $generator->create_framework()->get('id');
+        $ids = [];
+        foreach (['Archived', 'Live', 'Templated'] as $name) {
+            $ids[$name] = $generator->create_competency([
+                'competencyframeworkid' => $frameworkid,
+                'shortname' => $name,
+            ])->get('id');
+        }
+        $templateid = $generator->create_template()->get('id');
+        $generator->create_template_competency(['templateid' => $templateid, 'competencyid' => $ids['Templated']]);
+
+        $plans = [];
+        foreach (['complete' => plan::STATUS_COMPLETE, 'manual' => plan::STATUS_ACTIVE] as $key => $status) {
+            $plans[$key] = (int) $generator->create_plan(['userid' => $user->id, 'status' => $status])->get('id');
+            $generator->create_plan_competency(['planid' => $plans[$key], 'competencyid' => $ids['Live']]);
+        }
+        $generator->create_user_competency_plan([
+            'userid' => $user->id,
+            'planid' => $plans['complete'],
+            'competencyid' => $ids['Archived'],
+        ]);
+        $plans['template'] = (int) $generator->create_plan([
+            'userid' => $user->id,
+            'status' => plan::STATUS_ACTIVE,
+            'templateid' => $templateid,
+        ])->get('id');
+        $this->setUser($user);
+
+        $cards = (new dataset_provider((int) $user->id))->get_plan_cards();
+
+        $names = static fn(string $key): array => array_column($cards[$plans[$key]]['trail'], 'shortname');
+        $this->assertSame(['Archived'], $names('complete'));
+        $this->assertSame(['Live'], $names('manual'));
+        $this->assertSame(['Templated'], $names('template'));
+    }
+
+    /**
+     * A batch of images that cannot be read costs no card: each reads the image of its own first competency.
+     */
+    public function test_a_failed_batch_of_images_costs_no_card(): void {
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'core_competency');
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $user = $this->getDataGenerator()->create_user();
+        $comp = $generator->create_competency([
+            'competencyframeworkid' => $generator->create_framework()->get('id'),
+        ]);
+        $plan = $generator->create_plan(['userid' => $user->id, 'status' => plan::STATUS_ACTIVE]);
+        $generator->create_plan_competency(['planid' => $plan->get('id'), 'competencyid' => $comp->get('id')]);
+        $this->setUser($user);
+
+        $provider = new class ((int) $user->id) extends dataset_provider {
+            /** @var int How many batches were asked for. */
+            public int $batches = 0;
+
+            /**
+             * Fail the batch.
+             *
+             * @param array $competencyids The competencies asked for.
+             * @return array
+             */
+            protected function fetch_bulk_competency_metadata(array $competencyids): array {
+                $this->batches++;
+                throw new \dml_read_exception('batch');
+            }
+        };
+        $cards = $provider->get_plan_cards();
+
+        $this->assertSame(1, $provider->batches, 'the batch was asked for, and failed');
+        $this->assertSame([(int) $plan->get('id')], array_keys($cards));
+        $this->assertCount(1, $cards[$plan->get('id')]['trail']);
+    }
+
+    /**
+     * A batch of trails that cannot be read costs a plan nothing but its own trail.
+     *
+     * The batch fails for every plan at once, so each card falls back to its own read; the one plan
+     * whose trail still fails loses its trail, reported once, and the others keep theirs.
+     */
+    public function test_a_failed_batch_of_trails_costs_only_the_plan_that_cannot_be_read(): void {
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'core_competency');
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $user = $this->getDataGenerator()->create_user();
+        $comp = $generator->create_competency([
+            'competencyframeworkid' => $generator->create_framework()->get('id'),
+        ]);
+        $planids = [];
+        for ($i = 0; $i < 3; $i++) {
+            $plan = $generator->create_plan(['userid' => $user->id, 'status' => plan::STATUS_ACTIVE]);
+            $generator->create_plan_competency(['planid' => $plan->get('id'), 'competencyid' => $comp->get('id')]);
+            $planids[] = (int) $plan->get('id');
+        }
+        $this->setUser($user);
+
+        $provider = new class ((int) $user->id) extends dataset_provider {
+            /** @var int The plan whose trail fails alone too; 0 for none. */
+            public int $broken = 0;
+
+            /** @var int How many batches were asked for. */
+            public int $batches = 0;
+
+            /**
+             * Fail the batch.
+             *
+             * @param array $plans The plans asked for.
+             * @return array
+             */
+            protected function fetch_bulk_trails(array $plans): array {
+                $this->batches++;
+                throw new \dml_read_exception('batch');
+            }
+
+            /**
+             * Fail for one plan.
+             *
+             * @param int $planid Plan id.
+             * @param int|null $templateid Template id.
+             * @param bool $iscomplete Whether the plan is complete.
+             * @return array
+             */
+            protected function trail_data(int $planid, ?int $templateid, bool $iscomplete): array {
+                if ($planid === $this->broken) {
+                    throw new \dml_read_exception('trail');
+                }
+                return parent::trail_data($planid, $templateid, $iscomplete);
+            }
+        };
+        $provider->broken = $planids[1];
+        $cards = $provider->get_plan_cards();
+
+        $this->assertSame(1, $provider->batches, 'the batch was asked for, and failed');
+        $this->assertDebuggingCalledCount(1);
+        $this->assertCount(3, $cards);
+        $this->assertCount(1, $cards[$planids[0]]['trail']);
+        $this->assertCount(0, $cards[$planids[1]]['trail']);
+        $this->assertCount(1, $cards[$planids[2]]['trail']);
+    }
+
+    /**
+     * A favourites-only request reads nothing for the plans it does not draw.
+     *
+     * The control is the full request over the same plans, which reads every plan's trail.
+     */
+    public function test_a_favourites_only_request_reads_the_trail_of_the_drawn_plans_only(): void {
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'core_competency');
+        set_config('enable_favourites', 1, 'block_dimensions');
+        $generator = $this->getDataGenerator();
+        $competency = $generator->get_plugin_generator('core_competency');
+        $user = $generator->create_user();
+        $planids = [];
+        for ($i = 0; $i < 3; $i++) {
+            $planids[] = (int) $competency->create_plan(['userid' => $user->id, 'status' => plan::STATUS_ACTIVE])->get('id');
+        }
+        $usercontext = \context_user::instance($user->id);
+        \core_favourites\service_factory::get_service_for_user_context($usercontext)
+            ->create_favourite('block_dimensions', 'plan', $planids[1], $usercontext);
+        $this->setUser($user);
+        $cached = static function () use ($planids, $user): array {
+            $cache = \cache::make('local_dimensions', 'plan_trail');
+            return array_values(array_filter($planids, static fn(int $id) => $cache->get($id . '_' . $user->id) !== false));
+        };
+
+        $result = (new dataset_provider((int) $user->id))->get_dataset(true, '', dataset_provider::BUCKET_ACTIVE);
+        $this->assertSame([$planids[1]], array_column($result['plancards'], 'id'));
+        $this->assertSame([$planids[1]], $cached());
+
+        // Control: the full request reads them all.
+        (new dataset_provider((int) $user->id))->get_dataset(false, '', dataset_provider::BUCKET_ACTIVE);
+        $this->assertSame($planids, $cached());
     }
 
     /**

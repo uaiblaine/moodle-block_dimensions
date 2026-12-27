@@ -10,8 +10,8 @@
 /*
  * Loads the plugin's real AMD modules (state, filter_tabs_nav, filter_line, filters) through a define()
  * shim and runs scenarios.js over them. core/ajax is replaced by promises that each scenario settles by
- * hand, in whatever order it needs; core/templates renders a stub and core/pending does nothing. See
- * README.md.
+ * hand, in whatever order it needs; core/templates renders a stub, core/pending does nothing and
+ * core_user/repository records what it is asked to save. See README.md.
  *
  * Query parameters:
  *   auto=1   run the suite on load and append the verdict to the page, as the element #out;
@@ -37,8 +37,22 @@ window.__mods['core/ajax'] = {call: (reqs) => reqs.map((r) => new Promise((res, 
 window.__mods['core/pending'] = function() {
     this.resolve = () => null;
 };
+// Every preference saved, in order; a scenario sets __prefsFail to refuse them.
+window.__prefs = [];
+window.__prefsFail = false;
+window.__mods['core_user/repository'] = {setUserPreference: (name, value) => {
+    window.__prefs.push({name: name, value: value});
+    return window.__prefsFail ? Promise.reject(new Error('preference refused')) : Promise.resolve({});
+}};
 window.__mods['core/templates'] = {
-    render: (name, ctx) => Promise.resolve('<div class="tpl" data-t="' + name + '">' + ctx.name + '</div>'),
+    // A card asked for whole (ctx.whole) also carries its link, its star and one trail link, with the
+    // hooks the real card templates write.
+    render: (name, ctx) => Promise.resolve('<div class="tpl" data-t="' + name + '">' + (!ctx.whole ? ctx.name
+        : '<a class="plan-card-link" href="#card-' + ctx.id + '">' + ctx.name + '</a>'
+        + '<button type="button" class="dims-fav-btn" data-fav-type="' + (name.endsWith('plan_card') ? 'plan' : 'competency')
+        + '" data-fav-id="' + ctx.id + '" aria-label="Favourite: ' + ctx.name + '" aria-pressed="' + ctx.isfavourite
+        + '" title="' + (ctx.favouritetitle || '') + '"><i></i></button>'
+        + '<a class="trail-item-link" href="#trail-' + ctx.id + '" data-trail-planid="' + ctx.id + '">T</a>') + '</div>'),
     runTemplateJS: () => {}
 };
 
