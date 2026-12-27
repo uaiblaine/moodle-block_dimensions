@@ -172,7 +172,7 @@
 .trail{display:inline-flex;flex-direction:column;align-items:center;width:60px;}
 .tmark{position:relative;z-index:1;display:flex;align-items:center;justify-content:center;width:20px;height:20px;background:var(--bk-card-bg);}
 .tcirc{width:14px;height:14px;border:var(--bk-empty-ring) solid var(--bk-empty-circle);border-radius:50%;background:var(--bk-card-bg);}
-.tlabel{max-width:60px;margin-top:4px;font-size:.65rem;color:var(--bk-muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.tlabel{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;max-width:100%;margin-top:4px;padding:0 2px;font-size:.75rem;line-height:1.3;color:var(--bk-muted);}
 .tlabel.done{color:var(--bk-success-text);font-weight:600;}
 .tconn{width:22px;height:2px;margin-top:9px;background:var(--bk-line);}
 .tconn.done{background:var(--bk-success);}
