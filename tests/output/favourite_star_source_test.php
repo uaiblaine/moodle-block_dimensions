@@ -25,7 +25,6 @@
 namespace block_dimensions\output;
 
 use block_dimensions\plan_cards;
-use PHPUnit\Framework\Attributes\CoversNothing;
 
 /**
  * Pins the rules of amd/src/favourite_star.js, the star of a plan card another plugin draws.
@@ -36,8 +35,8 @@ use PHPUnit\Framework\Attributes\CoversNothing;
  * press that stops at the star (the card is a stretched link) and waits for the answer it is pending
  * on; the button drawn from the server's answer with the template's own icon classes and the block's
  * strings; one spelling of the event other code listens for.
+ * @coversNothing
  */
-#[CoversNothing]
 final class favourite_star_source_test extends \basic_testcase {
     /** @var string The module under test. */
     private const MODULE = 'favourite_star';
@@ -125,7 +124,7 @@ final class favourite_star_source_test extends \basic_testcase {
         $this->assertStringContainsString("const STAR = '.dims-fav-btn[data-fav-type][data-fav-id]';", $code);
         $this->assertNotSame('.' . plan_cards::HOST_CLASS, '.block-dimensions-content', 'The host class is the theme\'s too.');
         $summary = (string) file_get_contents($this->plugin_root() . '/templates/summary.mustache');
-        $this->assertMatchesRegularExpression('~<div id="\{\{containerid\}\}" class="block-dimensions-content"~', $summary);
+        $this->assertMatchesRegularExpression('~<div id="\{\{containerid\}\}" class="block-dimensions-content[{"]~', $summary);
 
         $click = $this->body('onClick');
         $this->assertStringContainsString('if (!button || button.closest(BLOCK_ROOT)) {', $click);
@@ -173,7 +172,8 @@ final class favourite_star_source_test extends \basic_testcase {
      *
      * Changes that must make it fail: an icon class the template does not draw; aria-pressed, the
      * label or the title left out; a label hard-coded instead of read through core/str; a failure
-     * that leaves no notification or changes the button.
+     * that leaves no notification or changes the button; a failure handed to core's notification as it
+     * came, which on these branches of Moodle is a bare string when the connection was lost.
      *
      * @return void
      */
@@ -204,9 +204,11 @@ final class favourite_star_source_test extends \basic_testcase {
         $this->assertStringNotContainsString('jquery', strtolower($code));
 
         $toggle = $this->body('toggle');
-        $this->assertStringContainsString('Notification.exception(error);', $toggle);
+        $this->assertStringContainsString('Notification.exception(asError(error, strings));', $toggle);
+        $this->assertStringContainsString('error instanceof Object ? error : new Error(', $code);
+        $this->assertStringContainsString("{key: 'favouriteerror', component: 'block_dimensions'}", $code);
         $this->assertLessThan(
-            strpos($toggle, 'Notification.exception(error);'),
+            strpos($toggle, 'Notification.exception('),
             strpos($toggle, 'draw(button, isfavourite, strings);'),
             'The button is drawn only in the success path.'
         );
