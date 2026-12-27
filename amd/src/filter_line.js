@@ -770,7 +770,14 @@ define(['core/pending'], function(Pending) {
                 add(entry.key, entry.label, entry.release);
             });
             state.chips = chips;
-            parts.chiplist.replaceChildren(...chips.map((entry) => entry.chip));
+            // Taking a button out drops its focus, so the row changes only when its chips do.
+            const nodes = chips.map((entry) => entry.chip);
+            const drawn = parts.chiplist.children;
+            if (drawn.length !== nodes.length || nodes.some((node, at) => node !== drawn[at])) {
+                const held = document.activeElement;
+                parts.chiplist.replaceChildren(...nodes);
+                quietly(nodes.includes(held) ? held : null);
+            }
             parts.chips.hidden = chips.length === 0;
             if (parts.clearall) {
                 parts.clearall.hidden = chips.length < 2;
@@ -1158,6 +1165,9 @@ define(['core/pending'], function(Pending) {
         /**
          * A chip of the row pressed: the filter it stands for released, the focus kept in the row.
          *
+         * It goes to the chip that takes its place, else to the last one; with none left, to the Filters
+         * button, or to the search when the chip was the text's.
+         *
          * @param {HTMLElement} chip The chip.
          * @return {void}
          */
@@ -1176,7 +1186,8 @@ define(['core/pending'], function(Pending) {
             paintChips();
             const left = state.chips;
             const next = left[Math.min(at, left.length - 1)];
-            quietly(next ? next.chip : focusTarget());
+            const last = entry.release && shown(parts.toggle) ? parts.toggle : focusTarget();
+            quietly(next ? next.chip : last);
         };
 
         /**
@@ -1361,7 +1372,9 @@ define(['core/pending'], function(Pending) {
             const label = field.labels && field.labels.length ? field.labels[0].textContent.trim() : '';
             parts.listbox.setAttribute('role', 'listbox');
             parts.listbox.setAttribute('aria-label', label);
-            field.setAttribute('role', 'combobox');
+            // Two tokens on purpose: the first is the role in force, and theme_boost/aria, which drives every
+            // [role="combobox"] with a handler of its own and fails on Enter here, does not match the pair.
+            field.setAttribute('role', 'combobox searchbox');
             field.setAttribute('aria-autocomplete', 'list');
             field.setAttribute('aria-expanded', 'false');
             field.setAttribute('aria-controls', parts.listbox.id);
