@@ -31,6 +31,9 @@ All notable changes to this project will be documented in this file.
   drawn with the star it had, and the next press undid what the reader had asked for.
 - **A failed read of the images or contexts of several plan cards costs no card** (2026100522): each card reads its own
   again. It failed the whole block.
+- **The veil and the shadows are there on a page written right to left** (2026100521): core parses the whole stylesheet for such
+  a page and drops a declaration whose colour is written `rgb(255 255 255 / 72%)`, token and all. They are written
+  `rgba(255, 255, 255, 0.72)`, the same colour, and a test asks core's own parser about every colour the plugin ships.
 - **The open search of a filter bar no longer closes under who comes back to it** (2026100520): a press elsewhere folds it a
   moment later, and the fold ran although the reader was already in the field again.
 - **The line of a plan card's trail no longer crosses the check of a completed step** (2026100519), on both card
