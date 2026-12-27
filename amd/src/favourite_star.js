@@ -48,22 +48,26 @@ const BLOCK_ROOT = '.block-dimensions-content';
 /** A favourite button as the card templates draw it. */
 const STAR = '.dims-fav-btn[data-fav-type][data-fav-id]';
 
+/** What a failure says while the words of the page's language could not be read either. */
+const FAILED = 'Could not update favourites. Please try again.';
+
 /** Whether the listener is on the document. */
 let initialised = false;
 
-/** The promise of the two labels, kept while it has not failed. */
+/** The promise of the labels, kept while it has not failed. */
 let labels = null;
 
 /**
- * The button's two labels, fetched once and fetched again after a failure.
+ * The button's two labels and what a failure says, fetched once and fetched again after a failure.
  *
- * @returns {Promise<Array<string>>} The add and remove labels, in that order.
+ * @returns {Promise<Array<string>>} The add and remove labels and the failure's words, in that order.
  */
 const fetchLabels = () => {
     if (!labels) {
         labels = getStrings([
             {key: 'addtofavourites', component: 'block_dimensions'},
             {key: 'removefromfavourites', component: 'block_dimensions'},
+            {key: 'favouriteerror', component: 'block_dimensions'},
         ]).catch((error) => {
             labels = null;
             throw error;
@@ -92,6 +96,18 @@ const draw = (button, isfavourite, strings) => {
 };
 
 /**
+ * A failure as core's exception notification can show it.
+ *
+ * Before Moodle 5.3 core/ajax rejects a request that got no answer with a bare string, '' for a lost
+ * connection, on which that notification throws and shows nothing.
+ *
+ * @param {*} error What the request was rejected with.
+ * @param {Array<string>|null} strings The labels, when they were read.
+ * @returns {Object}
+ */
+const asError = (error, strings) => (error instanceof Object ? error : new Error(strings ? strings[2] : FAILED));
+
+/**
  * Toggle one star's favourite, and draw the button from the answer.
  *
  * The labels are read before the call, so a failure to read them sends nothing. On a failure the
@@ -111,9 +127,10 @@ const toggle = async(button) => {
     }
     button.dataset.favPending = '1';
     const pending = new Pending('block_dimensions/favourite_star:toggle');
+    let strings = null;
 
     try {
-        const strings = await fetchLabels();
+        strings = await fetchLabels();
         const result = await Ajax.call([{
             methodname: 'block_dimensions_toggle_favourite',
             args: {itemtype: type, itemid: id},
@@ -122,7 +139,7 @@ const toggle = async(button) => {
         draw(button, isfavourite, strings);
         button.dispatchEvent(new CustomEvent(EVENT, {bubbles: true, detail: {type, id, isfavourite}}));
     } catch (error) {
-        Notification.exception(error);
+        Notification.exception(asError(error, strings));
     } finally {
         delete button.dataset.favPending;
         pending.resolve();
