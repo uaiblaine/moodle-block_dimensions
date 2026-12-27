@@ -1389,4 +1389,33 @@ final class card_layout_test extends \basic_testcase {
             'a second position on the strip is how it was knocked back into the flow'
         );
     }
+
+    /**
+     * A horizontal plan card stacks by its own width: in a block drawer it does, in a row of cards it does not.
+     *
+     * The card wraps, and the image and the body go side by side only where their two bases fit. The sum has to stay
+     * over the width of Boost's block drawer (315px) and within the track the plan grid gives such a card.
+     *
+     * @return void
+     */
+    public function test_a_horizontal_card_stacks_in_a_side_column(): void {
+        $found = [];
+        foreach ($this->flat_rules() as $rule) {
+            if ($rule['at'] === '') {
+                $found[$rule['selector']] = $this->declarations($rule['body']) + ($found[$rule['selector']] ?? []);
+            }
+        }
+        $this->assertSame('row wrap', $found['.block_dimensions .plan-card-horizontal']['flex-flow'] ?? '');
+        $image = $found['.block_dimensions .plan-card-image-wrapper-horizontal']['flex'] ?? '';
+        $body = $found['.block_dimensions .plan-card-body-horizontal']['flex'] ?? '';
+        $this->assertSame(1, preg_match('/^1 0 (\d+)px$/', $image, $imagebase), $image);
+        $this->assertSame(1, preg_match('/^\d{3,} 1 (\d+)rem$/', $body, $bodybase), $body);
+        $grid = $found['.block_dimensions [data-cards-type="plan"]:has(.dims-plan-item-horizontal)'];
+        $floor = $grid['--dims-card-track-min'] ?? '';
+        $this->assertSame(1, preg_match('/^min\((\d+)rem, 100%\)$/', $floor, $track), $floor);
+
+        $sidebyside = (int) $imagebase[1] + 16 * (int) $bodybase[1];
+        $this->assertGreaterThan(315, $sidebyside);
+        $this->assertLessThanOrEqual(16 * (int) $track[1], $sidebyside);
+    }
 }

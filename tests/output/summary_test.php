@@ -147,4 +147,42 @@ final class summary_test extends advanced_testcase {
         // Control: the block keeps one line of its own, for a learner with no card at all.
         $this->assertCount(1, $xpath->query('//p[contains(@class, "dims-empty-state")]'));
     }
+
+    /**
+     * The block opens on the plan status its own user last chose, and on the active plans for anything else.
+     *
+     * @param string|null $stored What the preference holds.
+     * @param string $expected The bucket.
+     * @return void
+     * @dataProvider status_provider
+     */
+    public function test_the_last_plan_status_is_remembered(?string $stored, string $expected): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $PAGE->set_url('/my/');
+        $renderer = $PAGE->get_renderer('block_dimensions');
+        $opens = static fn(\stdClass $owner): string => (new summary($owner))->export_for_template($renderer)['openstatus'];
+        $user = $this->getDataGenerator()->create_user();
+        $viewer = $this->getDataGenerator()->create_user();
+        $this->setUser($viewer);
+        set_user_preference('block_dimensions_planstatus', 'review', $viewer);
+        if ($stored !== null) {
+            set_user_preference('block_dimensions_planstatus', $stored, $user);
+        }
+        $this->assertSame($expected, $opens($user));
+        $this->assertSame('review', $opens($viewer));
+    }
+
+    /**
+     * Stored preferences.
+     *
+     * @return array Name => [stored, bucket].
+     */
+    public static function status_provider(): array {
+        return [
+            'never chosen' => [null, 'active'],
+            'completed' => ['complete', 'complete'],
+            'no bucket' => ["x'); alert(1); ('", 'active'],
+        ];
+    }
 }

@@ -32,9 +32,9 @@
  */
 /* eslint-disable jsdoc/require-jsdoc, jsdoc/require-param, jsdoc/check-param-names, max-len */
 
-define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'block_dimensions/state',
-        'block_dimensions/filter_line'],
-    function(Ajax, Templates, FilterTabsNav, State, FilterLine) {
+define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions/filter_tabs_nav',
+        'block_dimensions/state', 'block_dimensions/filter_line'],
+    function(Ajax, Templates, UserRepository, FilterTabsNav, State, FilterLine) {
     const BATCH_SIZE = 24;
 
     const normalizeText = State.normalizeText;
@@ -433,6 +433,18 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 lines[type].repaint();
             }
         });
+    }
+
+    /**
+     * Bring every control of the two lines in line with the state, without drawing the cards again.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {Object} state Application state.
+     */
+    function syncControls(container, state) {
+        syncFilterActiveState(container, state);
+        updateClearFilterButtons(container, state);
+        syncLines(container, state);
     }
 
     function renderCardItem(type, card) {
@@ -1499,6 +1511,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                 // No render follows a failure: the empty-state line held for this load is settled here.
                 updateEmptyState(container, state, options.labels);
                 settleFocusRequest(container, state);
+                syncControls(container, state);
             });
 
         if (loadPlans) {
@@ -1579,6 +1592,8 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
         }
 
         loadGroupDataset(container, state, options, groupToLoad);
+        // The press shows at once; the cards follow with the response.
+        syncControls(container, state);
     }
 
     /**
@@ -1666,6 +1681,24 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
     }
 
     /**
+     * Switch the plan grid to the bucket the reader chose, and remember it for their next visit.
+     *
+     * @param {HTMLElement} container Block container.
+     * @param {Object} state Application state.
+     * @param {Object} options Init options.
+     * @param {string} bucket 'active', 'review' or 'complete'.
+     */
+    function chooseStatus(container, state, options, bucket) {
+        if (!bucket || bucket === state.planStatus || state.statusLoading) {
+            return;
+        }
+        options.openstatus = bucket;
+        // A choice that could not be kept is still made: it holds for this page.
+        UserRepository.setUserPreference('block_dimensions_planstatus', bucket).catch(() => null);
+        pickStatus(container, state, options, bucket);
+    }
+
+    /**
      * Release every tag filter of a section: the panel's "Clear filters", "Clear all" and the chips.
      *
      * @param {Object} state Application state.
@@ -1710,7 +1743,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                                 label: labels['status' + pill.dataset.statusFilter] || pill.textContent.trim(),
                                 group: labels.statusfilter || '',
                                 count: count > 0 ? count : null,
-                                apply: () => pickStatus(container, state, options, pill.dataset.statusFilter)
+                                apply: () => chooseStatus(container, state, options, pill.dataset.statusFilter)
                             });
                         }
                     });
@@ -1834,7 +1867,7 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
             const statusBtn = e.target.closest('.dims-status-filter-btn');
             if (statusBtn) {
                 e.preventDefault();
-                pickStatus(container, state, options, statusBtn.dataset.statusFilter);
+                chooseStatus(container, state, options, statusBtn.dataset.statusFilter);
                 return;
             }
 
@@ -1987,6 +2020,9 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
      * every branch below fetches the groups it needs and renders both card lists. The search term
      * is read from the input, which may hold one on a retry or when the browser put a value back.
      *
+     * A reader who last chose another bucket is taken there once the first dataset says it holds plans. The
+     * first request still asks for the active one: the competency cards are built from its plans alone.
+     *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
      * @param {Object} options Init options.
@@ -2096,6 +2132,9 @@ define(['core/ajax', 'core/templates', 'block_dimensions/filter_tabs_nav', 'bloc
                     rerender(container, state, options);
                 } else {
                     next = loadGroupDataset(container, state, options, group);
+                }
+                if (state.planCounts[options.openstatus] > 0) {
+                    pickStatus(container, state, options, options.openstatus);
                 }
                 // The first request counts out last, so a fetch of the rest keeps the line up.
                 endGroupLoad(container, state, options.labels);
