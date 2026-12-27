@@ -100,8 +100,8 @@ final class colour_tokens_test extends \basic_testcase {
         'brand-fill' => 'var(--bs-primary, var(--primary, #0f6cbf))',
         'on-brand-fill' => '#fff',
         'focus-ring' => 'var(--bs-emphasis-color, var(--gray-dark, #343a40))',
-        'shadow' => 'rgb(0 0 0 / 10%)',
-        'scrim' => 'rgb(255 255 255 / 72%)',
+        'shadow' => 'rgba(0, 0, 0, 0.1)',
+        'scrim' => 'rgba(255, 255, 255, 0.72)',
         'favourite' => '#e8590c',
     ];
 
@@ -638,7 +638,7 @@ final class colour_tokens_test extends \basic_testcase {
                 if (!str_starts_with($line, '--')) {
                     continue;
                 }
-                $lines[] = str_replace($prefix, self::SENTINEL, $line);
+                $lines[] = $this->in_commas(str_replace($prefix, self::SENTINEL, $line));
             }
         }
         sort($lines);
@@ -1039,6 +1039,21 @@ final class colour_tokens_test extends \basic_testcase {
     }
 
     /**
+     * A declaration with its translucent colours in one notation: the sheet of one plugin may be written with spaces while the
+     * other's is written with commas, and both are the same token.
+     *
+     * @param string $text The declaration.
+     * @return string It, with rgb(r g b / n%) written rgba(r, g, b, 0.nn).
+     */
+    private function in_commas(string $text): string {
+        return preg_replace_callback(
+            '~\brgb\((\d+) (\d+) (\d+) / (\d+)%\)~',
+            static fn(array $m): string => "rgba($m[1], $m[2], $m[3], " . (float) ($m[4] / 100) . ')',
+            $text
+        );
+    }
+
+    /**
      * The two plugins' token blocks must be the same block under two prefixes.
      *
      * Only the declaration lines are compared (see token_block_text()), so the comments around them
@@ -1246,6 +1261,71 @@ final class colour_tokens_test extends \basic_testcase {
             'The host signal is read only on body or on the html element above it, and no other dark '
                 . 'mechanism may live beside it: ' . implode('; ', $offenders)
         );
+    }
+
+    /**
+     * The colour functions core loses as it turns a stylesheet round for a page written right to left.
+     *
+     * Core parses the whole sheet for such a page (core_cssparser), and reads in a colour one value for each letter of the
+     * function's name, a comma after each but the last ({@see \Sabberworm\CSS\Value\Color::parse()}). It drops the declaration
+     * that holds any other form, without a word, and a custom property with it. After a var() the values may be fewer.
+     *
+     * @param string $css A stylesheet, without its comments.
+     * @return array The functions as written, each after its 1-based line.
+     */
+    private function lost_right_to_left(string $css): array {
+        $lost = [];
+        preg_match_all('/(?<![\w-])(rgba?|hsla?)(\(((?:[^()]++|(?2))*)\))/i', $css, $found, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($found as $match) {
+            // What a function inside holds is that function's own.
+            $values = array_map('trim', explode(',', preg_replace('/(\((?:[^()]++|(?1))*\))/', '()', $match[3][0])));
+            $wanted = strlen($match[1][0]);
+            $enough = count($values) === $wanted || (str_contains($values[0], 'var()') && count($values) < $wanted);
+            if (!$enough || preg_grep('~[\s/]~', $values)) {
+                $lost[] = substr_count($css, "\n", 0, $match[0][1]) + 1 . ': ' . $match[0][0];
+            }
+        }
+        preg_match_all('/@(?:container|layer)\b/i', $css, $rules, PREG_SET_ORDER | PREG_OFFSET_CAPTURE);
+        foreach ($rules as $rule) {
+            $lost[] = substr_count($css, "\n", 0, $rule[0][1]) + 1 . ': ' . $rule[0][0];
+        }
+
+        return $lost;
+    }
+
+    /**
+     * No colour of the plugin is lost on a page written right to left.
+     *
+     * The control asks core's own parser about each form, so the reading above and core's stay one.
+     *
+     * Changes that must make it fail: write the scrim as rgb(255 255 255 / 72%) again.
+     *
+     * @return void
+     */
+    public function test_every_colour_survives_cores_right_to_left_pass(): void {
+        $forms = [
+            'rgb(255 255 255 / 72%)' => false,
+            'rgb(255 255 255)' => false,
+            'rgb(255, 255, 255, 0.72)' => false,
+            'rgba(255, 255, 255)' => false,
+            'hsl(210 50% 40%)' => false,
+            'rgba(255, 255, 255, 0.72)' => true,
+            'rgb(255, 255, 255)' => true,
+            'hsla(210, 50%, 40%, 0.72)' => true,
+            'rgba(var(--ink), 0.72)' => true,
+        ];
+        foreach ($forms as $form => $survives) {
+            $this->assertSame($survives, $this->lost_right_to_left("a {\n    color: $form;\n}") === [], $form);
+            $core = (new \core_cssparser("a { --token: var(--family, $form); }"))->parse()->render();
+            $this->assertSame($survives, str_contains($core, '--token'), "Core's own parser over $form");
+        }
+        $lost = [];
+        foreach ($this->stylesheets() as $path) {
+            foreach ($this->lost_right_to_left($this->uncommented($path)) as $what) {
+                $lost[] = basename($path) . ':' . $what;
+            }
+        }
+        $this->assertSame([], $lost, 'Core drops these from a page written right to left: ' . implode('; ', $lost));
     }
 
     /**
