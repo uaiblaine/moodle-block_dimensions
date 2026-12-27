@@ -108,4 +108,81 @@ final class summary_test extends advanced_testcase {
             $this->assertArrayNotHasKey($gone, $labels);
         }
     }
+
+    /**
+     * Each section carries its own no-result line, hidden, with a button that clears that section.
+     *
+     * The line sits inside the section's landmark, so two buttons with one name are told apart, and
+     * the client shows it by data-section-empty and answers its button by data-empty-clear.
+     *
+     * @return void
+     */
+    public function test_each_section_carries_its_own_no_result_line(): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $user = $this->getDataGenerator()->create_user();
+        $this->setUser($user);
+        $renderer = $PAGE->get_renderer('block_dimensions');
+
+        $html = $renderer->render_from_template(
+            'block_dimensions/summary',
+            (new summary($user))->export_for_template($renderer)
+        );
+        $document = new \DOMDocument();
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $html);
+        $xpath = new \DOMXPath($document);
+        foreach (['plan', 'competency'] as $type) {
+            $lines = $xpath->query('//nav[ul[@data-cards-type="' . $type . '"]]/div[@data-section-empty]');
+            $this->assertCount(1, $lines, $type);
+            $line = $lines->item(0);
+            $this->assertSame($type, $line->getAttribute('data-section-empty'));
+            $this->assertStringContainsString('display:none', $line->getAttribute('style'));
+            // The next section's title follows it with no margin of its own.
+            $this->assertContains('mb-4', explode(' ', $line->getAttribute('class')));
+            $this->assertStringContainsString(get_string('resultsnonefound', 'block_dimensions'), $line->textContent);
+            $buttons = $xpath->query('.//button[@data-empty-clear="' . $type . '"]', $line);
+            $this->assertCount(1, $buttons, $type);
+            $this->assertSame(get_string('clearfilters', 'block_dimensions'), trim($buttons->item(0)->textContent));
+        }
+        // Control: the block keeps one line of its own, for a learner with no card at all.
+        $this->assertCount(1, $xpath->query('//p[contains(@class, "dims-empty-state")]'));
+    }
+
+    /**
+     * The block opens on the plan status its own user last chose, and on the active plans for anything else.
+     *
+     * @param string|null $stored What the preference holds.
+     * @param string $expected The bucket.
+     * @return void
+     * @dataProvider status_provider
+     */
+    public function test_the_last_plan_status_is_remembered(?string $stored, string $expected): void {
+        global $PAGE;
+        $this->resetAfterTest();
+        $PAGE->set_url('/my/');
+        $renderer = $PAGE->get_renderer('block_dimensions');
+        $opens = static fn(\stdClass $owner): string => (new summary($owner))->export_for_template($renderer)['openstatus'];
+        $user = $this->getDataGenerator()->create_user();
+        $viewer = $this->getDataGenerator()->create_user();
+        $this->setUser($viewer);
+        set_user_preference('block_dimensions_planstatus', 'review', $viewer);
+        if ($stored !== null) {
+            set_user_preference('block_dimensions_planstatus', $stored, $user);
+        }
+        $this->assertSame($expected, $opens($user));
+        $this->assertSame('review', $opens($viewer));
+    }
+
+    /**
+     * Stored preferences.
+     *
+     * @return array Name => [stored, bucket].
+     */
+    public static function status_provider(): array {
+        return [
+            'never chosen' => [null, 'active'],
+            'completed' => ['complete', 'complete'],
+            'no bucket' => ["x'); alert(1); ('", 'active'],
+        ];
+    }
 }

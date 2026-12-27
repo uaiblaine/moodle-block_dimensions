@@ -79,6 +79,8 @@ define([], function() {
             // Group loads in flight: the first request and every fetch of the rest of a card type.
             // The loading line is shown while this or statusLoading says something is on its way.
             groupLoads: 0,
+            // Whether the error on screen is that of a load of the rest, which a later one can make good.
+            restFailed: false,
             // The fetch of the rest of each card type while it is on its way, as its promise, or null.
             // One request can fetch both types. A type on its way is never asked for again; see
             // loadGroupDataset() in filters.js.
@@ -86,6 +88,9 @@ define([], function() {
                 plan: null,
                 competency: null
             },
+            // Where the focus goes once the list that took its control away is drawn again, or null; see
+            // settleFocusRequest() in filters.js.
+            focusRequest: null,
             // Whether this session's first dataset has arrived. Before it the lists are empty because
             // nothing has been fetched, not because the learner has nothing to show.
             datasetReady: false,
@@ -120,7 +125,7 @@ define([], function() {
      * Everything earlier responses built is dropped: the cards, the kept status buckets, a bucket
      * still loading, the group loads in flight, both their count and the fetch of each card type
      * (their responses are dropped too), the flags saying the dataset arrived or a group or a card
-     * list is complete, the favourites filter and the tag filters. A flag left set would make the
+     * list is complete, a focus to give back, the favourites filter and the tag filters. A flag left set would make the
      * next load skip a fetch or a render it needs, and a fetch left recorded would make it wait
      * for a response that is dropped. Kept are the search terms, which their inputs still hold, the
      * settings the server sent last, and renderToken, which must never repeat. session goes up by
@@ -147,10 +152,10 @@ define([], function() {
      * settings, whichever status bucket or card type it was asked for, and each is the server's
      * latest word on them. Every response handler in filters.js calls this before merging the cards
      * it asked for, so no handler can leave one of them stale: the counts and hasactiveplans decide
-     * which status pills are drawn, and the other two shape the filter bar.
+     * which status pills are drawn, and the other two shape the filter line.
      *
      * Favourites can be disabled by an admin in the middle of a session. Both favourites filters
-     * are then dropped: the bar draws no favourites pill and the grid no ghost card while they are
+     * are then dropped: the line draws no star and the grid no ghost card while they are
      * off, so a filter left on would hide the other cards with nothing on screen to show them. The
      * lists still holding only the favourites of the first request are fetched by filters.js; see
      * loadWhatFavouritesLeftOut() there.

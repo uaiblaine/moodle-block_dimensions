@@ -187,6 +187,329 @@ final class card_layout_test extends \basic_testcase {
     }
 
     /**
+     * A trail item's name is read: two lines at the type floor, as wide as its item, on every screen.
+     *
+     * One line cut at 60px in 0.65rem, 45px in 0.6rem on a phone, showed the first few letters of every
+     * competency. Every rule that sets the label's size is held to 0.75rem, media queries included, and
+     * none may bring back the single line or a pixel width.
+     *
+     * Changes that must make it fail: a font-size under 0.75rem or a max-width in px on .trail-label in any
+     * rule; white-space: nowrap; a line clamp of 1.
+     *
+     * @return void
+     */
+    public function test_a_trail_name_has_two_readable_lines_at_every_width(): void {
+        $labels = 0;
+        foreach ($this->flat_rules() as $rule) {
+            $where = $rule['selector'] . ' (line ' . $rule['line'] . ' ' . $rule['at'] . ')';
+            $declarations = $this->declarations($rule['body']);
+            if (preg_match('/\.trail-label$/', $rule['selector'])) {
+                $labels++;
+                $this->assertGreaterThanOrEqual(0.75, (float) ($declarations['font-size'] ?? '0.75rem'), $where);
+                $this->assertStringEndsWith('rem', $declarations['font-size'] ?? '0.75rem', $where);
+                $this->assertStringEndsNotWith('px', $declarations['max-width'] ?? '100%', $where);
+                $this->assertNotSame('nowrap', $declarations['white-space'] ?? 'normal', $where);
+            }
+        }
+        $this->assertGreaterThan(2, $labels, 'no rule draws the trail labels: the scan reads nothing');
+
+        $base = $this->declarations($this->rules_for('.block_dimensions .trail-label')[0]);
+        $this->assertSame('2', $base['-webkit-line-clamp']);
+        $this->assertSame('-webkit-box', $base['display']);
+        $this->assertSame('100%', $base['max-width']);
+    }
+
+    /**
+     * The five steps of a trail share the card's width, whatever it is: none is cut at the card's edge.
+     *
+     * A least width of 60px made 300px of trail in the 278px of a card on a four-column screen.
+     *
+     * Changes that must make it fail: a .trail-item min-width other than 0 in any rule, media queries
+     * included; a flex basis that is not zero.
+     *
+     * @return void
+     */
+    public function test_the_trail_steps_always_fit_the_card(): void {
+        $sizes = [];
+        foreach ($this->flat_rules() as $rule) {
+            if ($rule['selector'] === '.block_dimensions .trail-item') {
+                $sizes[] = array_intersect_key($this->declarations($rule['body']), ['min-width' => 1, 'flex' => 1]);
+            }
+        }
+        $this->assertEquals([['min-width' => '0', 'flex' => '1']], array_values(array_filter($sizes)));
+    }
+
+    /**
+     * A name breaks between words or where the page's language hyphenates; a word too long is cut with an ellipsis.
+     *
+     * overflow-wrap: anywhere wrote "Classroo / m climate", and so does the break-word core's .card hands down
+     * to a label that sets no overflow-wrap of its own. No state of the label breaks a word: the whole name
+     * is in the tooltip, whose balloon (.trail-tip::after) does break anywhere and is out of this scan, which
+     * reads only selectors that end in .trail-label.
+     *
+     * Changes that must make it fail: the label's own overflow-wrap: normal dropped; another overflow-wrap,
+     * a word-wrap, a word-break or a second hyphens on any .trail-label rule, focus included; the hyphens or
+     * the ellipsis dropped.
+     *
+     * @return void
+     */
+    public function test_a_trail_name_never_breaks_inside_a_word(): void {
+        global $CFG;
+        $this->assertMatchesRegularExpression(
+            '/\n\.card \{[^}]*(word|overflow)-wrap: break-word;/',
+            (string) file_get_contents($CFG->dirroot . '/theme/boost/style/moodle.css'),
+            'Precondition: the card hands a break inside words down to its labels.'
+        );
+        foreach ($this->flat_rules() as $rule) {
+            foreach (array_map('trim', explode(',', $rule['selector'])) as $part) {
+                if (!str_ends_with($part, '.trail-label')) {
+                    continue;
+                }
+                $declarations = $this->declarations($rule['body']);
+                $this->assertSame('normal', $declarations['overflow-wrap'] ?? 'normal', $part);
+                $this->assertArrayNotHasKey('word-wrap', $declarations, $part);
+                $this->assertArrayNotHasKey('word-break', $declarations, $part);
+                if ($part !== '.block_dimensions .trail-label') {
+                    $this->assertArrayNotHasKey('hyphens', $declarations, $part);
+                }
+            }
+        }
+        $base = $this->declarations($this->rules_for('.block_dimensions .trail-label')[0]);
+        $this->assertSame('normal', $base['overflow-wrap'] ?? null, 'the label inherits the break of its card');
+        $this->assertSame('auto', $base['hyphens']);
+        $this->assertSame('ellipsis', $base['text-overflow']);
+    }
+
+    /**
+     * No rule writes a label in capitals: the fleet's labels are in sentence case (Design System D7, D24).
+     *
+     * @return void
+     */
+    public function test_no_label_is_written_in_capitals(): void {
+        $transforms = [];
+        $rules = 0;
+        foreach ($this->flat_rules() as $rule) {
+            $rules++;
+            $transform = $this->declarations($rule['body'])['text-transform'] ?? 'none';
+            if ($transform !== 'none') {
+                $transforms[] = $rule['selector'] . ': ' . $transform;
+            }
+        }
+        $this->assertGreaterThan(100, $rules, 'the scan reads the stylesheet');
+        $this->assertSame([], $transforms);
+    }
+
+    /**
+     * A name longer than its two lines is read whole in the step's tooltip, on hover and on keyboard focus.
+     *
+     * The tooltip is drawn on an aria-hidden span, because generated content counts in a link's
+     * accessible name and the label already says it. The browser's title waits about a second, and
+     * would show beside the tooltip. A step without a link lies under the card's stretched link, where
+     * nothing could show, so it carries no tooltip and no lift of its own. The label itself stays cut under
+     * the focus: written out in a step's width it broke inside words and ran out of the card.
+     *
+     * Changes that must make it fail: the tooltip's attribute or its aria-hidden dropped from either
+     * linked step; a title back on a label; a tooltip, a title or a wrapper on a step without a link;
+     * the balloon no longer shown on the link's hover or focus; a rule that lifts the label's clamp or
+     * changes its wrapping under the focus.
+     *
+     * @return void
+     */
+    public function test_a_long_trail_name_is_shown_whole_on_hover_and_on_focus(): void {
+        $template = (string) file_get_contents(__DIR__ . '/../../templates/plan_card.mustache');
+        preg_match_all('~\{\{#trailclickable\}\}\s*<a [^>]*class="trail-item-link[ "].*?</a>~s', $template, $links);
+        preg_match_all('~\{\{\^trailclickable\}\}.*?\{\{/trailclickable\}\}~s', $template, $plain);
+        $this->assertCount(2, $links[0], 'one linked trail per layout');
+        $this->assertCount(2, $plain[0], 'one trail without links per layout');
+        foreach ($links[0] as $link) {
+            // Core underlines a region's plain links in dark mode, markers included; its utility outweighs that.
+            $this->assertStringContainsString('class="trail-item-link text-decoration-none"', $link);
+        }
+        foreach ($links[0] as $step) {
+            $this->assertStringContainsString('<span class="trail-label">{{shortname}}</span>', $step);
+            $this->assertStringContainsString(
+                '<span class="trail-tip" data-block-dimensions-tip="{{shortname}}" aria-hidden="true"></span>',
+                $step
+            );
+            $this->assertStringNotContainsString('title=', $step);
+            $this->assertStringNotContainsString('tabindex', $step);
+        }
+        foreach ($plain[0] as $step) {
+            $this->assertStringContainsString('<span class="trail-label">{{shortname}}</span>', $step);
+            $this->assertStringNotContainsString('trail-tip', $step);
+            $this->assertStringNotContainsString('trail-item-step', $step);
+            $this->assertStringNotContainsString('title=', $step);
+        }
+        foreach ($this->flat_rules() as $rule) {
+            $this->assertStringNotContainsString('.trail-item-step', $rule['selector'], 'line ' . $rule['line']);
+        }
+
+        foreach (['.trail-item-link:hover', '.trail-item-link:focus-visible'] as $state) {
+            $shown = $this->exact_declarations('.block_dimensions ' . $state . ' .trail-tip::after');
+            $this->assertSame('1', $shown['opacity'] ?? null, $state);
+        }
+
+        $reshaping = [
+            'display', '-webkit-line-clamp', 'line-clamp', '-webkit-box-orient', 'overflow', 'overflow-x',
+            'overflow-y', 'text-overflow', 'overflow-wrap', 'word-wrap', 'word-break', 'white-space', 'hyphens',
+            'width', 'min-width', 'max-width', 'height', 'max-height',
+        ];
+        $focused = 0;
+        foreach ($this->flat_rules() as $rule) {
+            foreach (array_map('trim', explode(',', $rule['selector'])) as $part) {
+                if (!str_contains($part, ':focus') || !str_ends_with($part, '.trail-label')) {
+                    continue;
+                }
+                $focused++;
+                $changed = array_intersect(array_keys($this->declarations($rule['body'])), $reshaping);
+                $this->assertSame([], array_values($changed), $part . ' (line ' . $rule['line'] . ')');
+            }
+        }
+        $this->assertGreaterThan(0, $focused, 'no focus rule names the label: the scan reads nothing');
+    }
+
+    /**
+     * The merged declarations of the rules that list exactly this selector, outside any at-rule.
+     *
+     * @param string $selector One selector of a rule's list.
+     * @return array Property name => value; empty when no rule lists the selector.
+     */
+    private function exact_declarations(string $selector): array {
+        $found = [];
+        foreach ($this->flat_rules() as $rule) {
+            if ($rule['at'] === '' && in_array($selector, array_map('trim', explode(',', $rule['selector'])), true)) {
+                $found = array_merge($found, $this->declarations($rule['body']));
+            }
+        }
+
+        return $found;
+    }
+
+    /**
+     * The connector never shows through the check of a completed step, nor through a pending ring.
+     *
+     * The check's tick is a hole in the glyph. The disc that fills it is the card's own ground, and
+     * smaller than the glyph, so its antialiased edge never shows around the circle.
+     *
+     * Changes that must make it fail: the disc's rule or its ground dropped; a disc as wide as the glyph;
+     * a token other than the card's ground.
+     *
+     * @return void
+     */
+    public function test_the_trail_line_never_shows_through_the_check(): void {
+        $card = $this->exact_declarations('.block_dimensions .plan-card')['background-color'] ?? null;
+        $this->assertSame('var(--block-dimensions-surface)', $card, 'the ground of the card');
+
+        $disc = $this->exact_declarations('.block_dimensions .trail-item.completed .trail-marker::before');
+        $this->assertSame($card, $disc['background-color'] ?? null);
+        $this->assertSame("''", $disc['content'] ?? null);
+        $this->assertSame('-1', $disc['z-index'] ?? null, 'the disc lies under the glyph');
+        $this->assertSame('50%', $disc['border-radius'] ?? null);
+
+        $glyph = $this->exact_declarations('.block_dimensions .trail-marker .fa-check-circle');
+        $this->assertStringEndsWith('px', $glyph['font-size'] ?? '');
+        $this->assertStringEndsWith('px', $disc['width'] ?? '');
+        $this->assertSame($disc['width'], $disc['height'] ?? null);
+        $this->assertLessThanOrEqual((int) $glyph['font-size'] - 4, (int) $disc['width']);
+
+        $ring = $this->exact_declarations('.block_dimensions .trail-marker .empty-circle');
+        $this->assertSame($card, $ring['background-color'] ?? null);
+    }
+
+    /**
+     * The trail tooltip shows 100 ms after the pointer or the focus reaches any part of a linked step.
+     *
+     * Its fade is written for readers who did not ask for less motion; the rest before it is not motion
+     * and holds for everyone.
+     *
+     * Changes that must make it fail: another delay; the link's hover or focus dropped from the rule; the
+     * fade written outside the no-preference block.
+     *
+     * @return void
+     */
+    public function test_the_trail_tooltip_shows_after_100ms_on_the_whole_step(): void {
+        foreach (['::before', '::after'] as $part) {
+            $rest = $this->exact_declarations('.block_dimensions .trail-tip' . $part);
+            $this->assertSame('0', $rest['opacity'] ?? null, $part);
+            $this->assertSame('none', $rest['pointer-events'] ?? null, $part);
+            $this->assertSame('absolute', $rest['position'] ?? null, $part);
+            foreach (['.trail-item-link:hover', '.trail-item-link:focus-visible'] as $step) {
+                $shown = $this->exact_declarations('.block_dimensions ' . $step . ' .trail-tip' . $part);
+                $this->assertSame('1', $shown['opacity'] ?? null, $step . $part);
+                $this->assertSame('100ms', $shown['transition-delay'] ?? null, $step . $part);
+            }
+        }
+        $balloon = $this->exact_declarations('.block_dimensions .trail-tip::after');
+        $this->assertSame('attr(data-block-dimensions-tip)', $balloon['content'] ?? null);
+
+        $fades = [];
+        foreach ($this->flat_rules() as $rule) {
+            $declarations = $this->declarations($rule['body']);
+            if (
+                str_contains($rule['selector'], '.trail-tip')
+                && (isset($declarations['transition']) || isset($declarations['transition-duration']))
+            ) {
+                $fades[] = $rule['at'];
+            }
+        }
+        $this->assertSame(['@media (prefers-reduced-motion: no-preference)'], $fades);
+    }
+
+    /**
+     * A trail link stacks above the card's stretched link, so the pointer reaches its label.
+     *
+     * Without the lift the label would lie under the overlay, where a hover shows no tooltip and a click
+     * follows the plan's link.
+     *
+     * Changes that must make it fail: the link dropped from the z-index rule; a z-index no higher than the
+     * overlay's.
+     *
+     * @return void
+     */
+    public function test_a_trail_link_stacks_above_the_stretched_link(): void {
+        $overlay = $this->exact_declarations('.block_dimensions .plan-card-link.stretched-link::after');
+        $this->assertArrayHasKey('z-index', $overlay, 'the overlay is stacked');
+        $link = $this->exact_declarations('.block_dimensions .trail-item-link');
+        $this->assertGreaterThan((int) $overlay['z-index'], (int) ($link['z-index'] ?? 0));
+    }
+
+    /**
+     * No rule makes the trail a clipping box or a link the box its tooltip is placed in.
+     *
+     * Overflow on one axis clips the other, and the balloon stands above the trail. The balloon's insets
+     * are percentages of the trail item, which a positioned link would take over.
+     *
+     * Changes that must make it fail: overflow-x: auto on .competency-trail in any rule, media queries
+     * included; position: relative on a link or on the tooltip's span.
+     *
+     * @return void
+     */
+    public function test_nothing_in_the_trail_clips_its_tooltips(): void {
+        $trails = 0;
+        $steps = 0;
+        foreach ($this->flat_rules() as $rule) {
+            $declarations = $this->declarations($rule['body']);
+            foreach (array_map('trim', explode(',', $rule['selector'])) as $part) {
+                $where = $part . ' (line ' . $rule['line'] . ')';
+                if (preg_match('/\.(?:competency-trail(?:-vertical)?|trail-item(?:-vertical)?)$/', $part)) {
+                    $trails++;
+                    $clips = array_filter(array_keys($declarations), fn($name) => str_starts_with($name, 'overflow'));
+                    $this->assertSame([], array_values($clips), $where);
+                }
+                if (preg_match('/\.(?:trail-item-link|trail-tip)(?::[\w-]+)?$/', $part)) {
+                    $steps++;
+                    $this->assertArrayNotHasKey('position', $declarations, $where);
+                    $this->assertArrayNotHasKey('transform', $declarations, $where);
+                }
+            }
+        }
+        $this->assertGreaterThan(3, $trails, 'the scan reads the trail');
+        $this->assertGreaterThan(3, $steps, 'the scan reads the steps');
+        $item = $this->exact_declarations('.block_dimensions .trail-item');
+        $this->assertSame('relative', $item['position'] ?? null);
+    }
+
+    /**
      * No card track is ever wider than the list that holds it.
      *
      * Every grid-template-columns in the file takes its minmax() floor from TRACK_FLOOR, and every
@@ -1065,5 +1388,65 @@ final class card_layout_test extends \basic_testcase {
             array_values(array_unique($positions)),
             'a second position on the strip is how it was knocked back into the flow'
         );
+    }
+
+    /**
+     * A horizontal plan card stacks by its own width: in a block drawer it does, in a row of cards it does not.
+     *
+     * The card wraps, and the image and the body go side by side only where their two bases fit. The sum has to stay
+     * over the width of Boost's block drawer (315px) and within the track the plan grid gives such a card.
+     *
+     * @return void
+     */
+    public function test_a_horizontal_card_stacks_in_a_side_column(): void {
+        $found = [];
+        foreach ($this->flat_rules() as $rule) {
+            if ($rule['at'] === '') {
+                $found[$rule['selector']] = $this->declarations($rule['body']) + ($found[$rule['selector']] ?? []);
+            }
+        }
+        $this->assertSame('row wrap', $found['.block_dimensions .plan-card-horizontal']['flex-flow'] ?? '');
+        $image = $found['.block_dimensions .plan-card-image-wrapper-horizontal']['flex'] ?? '';
+        $body = $found['.block_dimensions .plan-card-body-horizontal']['flex'] ?? '';
+        $this->assertSame(1, preg_match('/^1 0 (\d+)px$/', $image, $imagebase), $image);
+        $this->assertSame(1, preg_match('/^\d{3,} 1 (\d+)rem$/', $body, $bodybase), $body);
+        $grid = $found['.block_dimensions [data-cards-type="plan"]:has(.dims-plan-item-horizontal)'];
+        $floor = $grid['--dims-card-track-min'] ?? '';
+        $this->assertSame(1, preg_match('/^min\((\d+)rem, 100%\)$/', $floor, $track), $floor);
+
+        $sidebyside = (int) $imagebase[1] + 16 * (int) $bodybase[1];
+        $this->assertGreaterThan(315, $sidebyside);
+        $this->assertLessThanOrEqual(16 * (int) $track[1], $sidebyside);
+    }
+
+    /**
+     * The state of a trail step stays out of sight on a card drawn outside the block, on Moodle 4.5 too.
+     *
+     * The polyfill of Bootstrap 5's visually-hidden is gated on the block's root, which a card of
+     * {@see \block_dimensions\plan_cards} does not have around it. Every hidden text of the plan card is
+     * a trail step's, so one rule under the host class reaches them all.
+     *
+     * @return void
+     */
+    public function test_a_card_outside_the_block_hides_the_state_of_its_steps(): void {
+        $found = [];
+        foreach ($this->flat_rules() as $rule) {
+            if ($rule['at'] === '' && $rule['selector'] === '.block_dimensions .trail-item .visually-hidden') {
+                $found += $this->declarations($rule['body']);
+            }
+        }
+        $this->assertSame('absolute', $found['position'] ?? '');
+        $this->assertSame('1px', $found['width'] ?? '');
+        $this->assertSame('hidden', $found['overflow'] ?? '');
+
+        $template = (string) file_get_contents(__DIR__ . '/../../templates/plan_card.mustache');
+        $markup = (string) preg_replace(['/\{\{!.*?\}\}\s*\n(?=<|\{\{)/s', '/\{\{\{?[^}]*\}?\}\}/'], '', $template);
+        $document = new \DOMDocument();
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $markup);
+        $xpath = new \DOMXPath($document);
+        $hidden = '//*[contains(concat(" ", @class, " "), " visually-hidden ")]';
+        $instep = '[ancestor::*[contains(concat(" ", @class, " "), " trail-item ")]]';
+        $this->assertGreaterThan(0, $xpath->query($hidden)->length);
+        $this->assertSame($xpath->query($hidden)->length, $xpath->query($hidden . $instep)->length);
     }
 }

@@ -106,6 +106,7 @@ class summary implements renderable, templatable {
             'filtersettingsjson' => json_encode($uiconfig['filtersettings']),
             'labelsjson' => json_encode($labels),
             'favouritesenabled' => $uiconfig['favouritesenabled'] ? 'true' : 'false',
+            'openstatus' => $this->remembered_status(),
             'planline' => $this->line_context($containerid, 'plan', $uiconfig['showsearch']),
             'competencyline' => $this->line_context($containerid, 'competency', $uiconfig['showsearch']),
         ];
@@ -142,6 +143,18 @@ class summary implements renderable, templatable {
                 ? get_string('filterbyplan', 'block_dimensions')
                 : get_string('filterbycompetency', 'block_dimensions'),
         ];
+    }
+
+    /**
+     * The status bucket the user last chose in the plans' filter line.
+     *
+     * The client opens on it only while it holds plans, and on the active one otherwise.
+     *
+     * @return string A bucket name; the active one for a user who never chose.
+     */
+    private function remembered_status(): string {
+        $status = (string) get_user_preferences('block_dimensions_planstatus', '', $this->user);
+        return dataset_provider::is_bucket($status) ? $status : dataset_provider::BUCKET_ACTIVE;
     }
 
     /**
