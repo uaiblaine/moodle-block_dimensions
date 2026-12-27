@@ -22,7 +22,6 @@ use block_dimensions\local\dataset_provider;
 use core\exception\coding_exception;
 use core_competency\api;
 use core_competency\plan;
-use PHPUnit\Framework\Attributes\CoversClass;
 
 /**
  * PHPUnit tests for the plan cards another plugin asks the block for.
@@ -31,9 +30,9 @@ use PHPUnit\Framework\Attributes\CoversClass;
  * @category   test
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_dimensions\plan_cards
+ * @covers     \block_dimensions\local\dataset_provider
  */
-#[CoversClass(\block_dimensions\plan_cards::class)]
-#[CoversClass(\block_dimensions\local\dataset_provider::class)]
 final class plan_cards_test extends advanced_testcase {
     /**
      * Seed a learner with one plan in each status, and let the learner read own drafts.

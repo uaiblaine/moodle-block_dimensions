@@ -43,19 +43,19 @@ use core_competency\api;
  */
 final class plan_cards {
     /** @var string Cards drawn as a column of image above text. */
-    public const string LAYOUT_VERTICAL = 'vertical';
+    public const LAYOUT_VERTICAL = 'vertical';
 
     /** @var string Cards drawn as a row of image beside text. */
-    public const string LAYOUT_HORIZONTAL = 'horizontal';
+    public const LAYOUT_HORIZONTAL = 'horizontal';
 
     /** @var string The class an ancestor of the cards carries so the block's stylesheet draws them. */
-    public const string HOST_CLASS = 'block_dimensions';
+    public const HOST_CLASS = 'block_dimensions';
 
     /** @var string The card's template; its context is one element of for_user()'s answer. */
-    public const string TEMPLATE = 'block_dimensions/plan_card';
+    public const TEMPLATE = 'block_dimensions/plan_card';
 
     /** @var string The AMD module that makes the star of a card drawn outside the block work. */
-    public const string STAR_MODULE = 'block_dimensions/favourite_star';
+    public const STAR_MODULE = 'block_dimensions/favourite_star';
 
     /**
      * The plan cards of a user, one per plan core lets the current viewer read.
