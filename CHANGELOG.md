@@ -21,6 +21,9 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The veil and the shadows are there on a page written right to left** (2026100521): core parses the whole stylesheet for such
+  a page and drops a declaration whose colour is written `rgb(255 255 255 / 72%)`, token and all. They are written
+  `rgba(255, 255, 255, 0.72)`, the same colour, and a test asks core's own parser about every colour the plugin ships.
 - **The line of a plan card's trail no longer crosses the check of a completed step** (2026100519), on both card
   layouts.
 - **The whole name of a linked trail step shows without the wait** (2026100519), under the pointer and on keyboard focus:

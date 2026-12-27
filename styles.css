@@ -97,8 +97,8 @@ body {
        keeps its hue (Design System D198): its dark colour is the family theme's
        --dimensions-favourite, and the light star clears 3:1 on every dark surface without it. */
     --block-dimensions-focus-ring: var(--dimensions-focus-ring, var(--bs-emphasis-color, var(--gray-dark, #343a40)));
-    --block-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 10%));
-    --block-dimensions-scrim: var(--dimensions-scrim, rgb(255 255 255 / 72%));
+    --block-dimensions-shadow: var(--dimensions-shadow, rgba(0, 0, 0, 0.1));
+    --block-dimensions-scrim: var(--dimensions-scrim, rgba(255, 255, 255, 0.72));
     --block-dimensions-favourite: var(--dimensions-favourite, #e8590c);
 }
 
@@ -129,8 +129,8 @@ body {
    ============================================ */
 body[data-bs-theme="dark"],
 [data-bs-theme="dark"] body {
-    --block-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 55%));
-    --block-dimensions-scrim: var(--dimensions-scrim, rgb(29 33 37 / 72%));
+    --block-dimensions-shadow: var(--dimensions-shadow, rgba(0, 0, 0, 0.55));
+    --block-dimensions-scrim: var(--dimensions-scrim, rgba(29, 33, 37, 0.72));
 }
 
 /* ============================================
@@ -166,8 +166,8 @@ body[data-bs-theme="dark"],
     /* Switch-on: remove [data-dimensions-media-optin] from this selector. */
     :root:not([data-bs-theme="light"])
     body[data-dimensions-media-optin]:not([data-bs-theme="light"]) {
-        --block-dimensions-shadow: var(--dimensions-shadow, rgb(0 0 0 / 55%));
-        --block-dimensions-scrim: var(--dimensions-scrim, rgb(29 33 37 / 72%));
+        --block-dimensions-shadow: var(--dimensions-shadow, rgba(0, 0, 0, 0.55));
+        --block-dimensions-scrim: var(--dimensions-scrim, rgba(29, 33, 37, 0.72));
     }
 }
 
