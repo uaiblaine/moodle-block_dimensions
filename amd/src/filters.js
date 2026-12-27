@@ -1061,8 +1061,12 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
 
             const nowFav = !!result.isfavourite;
 
+            // Its card may have been drawn again while the answer was on its way, by a change of bucket and back.
+            const shown = container.querySelector('.dims-fav-btn[data-fav-type="' + itemtype + '"][data-fav-id="' + itemid + '"]')
+                || btn;
+
             // Update the icon.
-            const icon = btn.querySelector('i');
+            const icon = shown.querySelector('i');
             if (icon) {
                 if (nowFav) {
                     icon.className = 'fa fa-star dims-fav-icon-filled';
@@ -1074,8 +1078,8 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
             // The accessible name holds the card's name and stays; aria-pressed says the state, and the
             // title what a press does next (WCAG 4.1.2).
             const title = nowFav ? options.labels.removefromfavourites : options.labels.addtofavourites;
-            btn.setAttribute('aria-pressed', nowFav ? 'true' : 'false');
-            btn.setAttribute('title', title);
+            shown.setAttribute('aria-pressed', nowFav ? 'true' : 'false');
+            shown.setAttribute('title', title);
 
             // Update the card data too: a card redrawn from it later (a bucket round trip) must carry its
             // state and the title that matches it. The plans with a star are the active ones, which are kept
@@ -1097,7 +1101,7 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
             if (state.favouriteFilterActive[itemtype] && typeFavCount === 0) {
                 state.favouriteFilterActive[itemtype] = false;
                 if (!state.fullDatasetLoaded[itemtype] && typeHasNonFavs) {
-                    if (document.activeElement === btn) {
+                    if (document.activeElement === shown) {
                         // The whole list is drawn again, this star with it.
                         state.focusRequest = {type: itemtype, star: String(itemid)};
                     }
@@ -1108,12 +1112,12 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
 
             // If favourite filter is active, re-apply visibility.
             if (state.favouriteFilterActive[itemtype]) {
-                const focused = document.activeElement === btn;
+                const focused = document.activeElement === shown;
                 applyFilters(state);
                 applyVisibility(container, itemtype, cardsOf(state.filteredDataset, itemtype));
                 updateEmptyState(container, state, options.labels);
-                if (focused && !visibleItems(container, itemtype).some((item) => item.contains(btn))) {
-                    focusNeighbourStar(container, btn, itemtype);
+                if (focused && !visibleItems(container, itemtype).some((item) => item.contains(shown))) {
+                    focusNeighbourStar(container, shown, itemtype);
                 }
             }
 
