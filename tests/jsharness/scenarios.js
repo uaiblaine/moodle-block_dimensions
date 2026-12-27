@@ -2490,6 +2490,21 @@ async function keptStar() {
     check('kept star: back on Active the plan reads released', pressed(1) === 'false', pressed(1));
     check('kept star: control: the other plan keeps its star', pressed(2) === 'true', pressed(2));
 
+    // Both buckets are kept, so the reader is there and back before the star answers: its card was drawn again.
+    const star = (id) => b.c.querySelector('.dims-fav-btn[data-fav-id="' + id + '"]');
+    star(2).click(); // Call 3.
+    pill(b.c, 'review').click();
+    await settle();
+    pill(b.c, 'active').click();
+    await settle();
+    check('kept star: precondition: the card was drawn again with the star it had', b.ncalls() === 4 && pressed(2) === 'true',
+        [b.ncalls(), pressed(2)]);
+    star(2).focus();
+    b.respond(3, {isfavourite: false});
+    await settle();
+    check('kept star: an answer that finds its card drawn again reads on the star now on screen', pressed(2) === 'false'
+        && star(2).title === 'ADD' && document.activeElement === star(2), [pressed(2), star(2).title, document.activeElement === star(2)]);
+
     // The last favourite released, then a bucket that cannot be fetched: Active comes back without its filter.
     const f = mount({favouritesenabled: true});
     f.respond(0, base({plancards: [card(1, 'Alpha', {isfavourite: true, whole: true})], competencycards: [], totalplans: 2,

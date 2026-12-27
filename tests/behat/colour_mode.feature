@@ -37,7 +37,7 @@ Feature: The block's colours follow the host page and nothing else
     Given I log in as "student1"
     And I remember the host page background colour
     Then the ".block_dimensions .plan-card" element background should still match the host page
-    And the "block-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 10%)" on the host
+    And the "block-dimensions-shadow" colour token should resolve to "rgba(0, 0, 0, 0.1)" on the host
 
   @B1
   Scenario: The block follows the host into dark mode and never diverges from it
@@ -63,6 +63,6 @@ Feature: The block's colours follow the host page and nothing else
     Given I log in as "student1"
     And the host ships a colour mode
     When the host colour mode is "dark"
-    Then the "block-dimensions-shadow" colour token should resolve to "rgb(0 0 0 / 55%)" on the host
-    And the "block-dimensions-scrim" colour token should resolve to "rgb(29 33 37 / 72%)" on the host
+    Then the "block-dimensions-shadow" colour token should resolve to "rgba(0, 0, 0, 0.55)" on the host
+    And the "block-dimensions-scrim" colour token should resolve to "rgba(29, 33, 37, 0.72)" on the host
     And the "block-dimensions-favourite" colour token should resolve to "#fd7e14" on the host

@@ -4,14 +4,14 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
-## [v4.5.0.2] - 2026-12-26
+## [v4.5.0.2] - 2026-12-27
 
 The corrections and improvements the Moodle 5.3 line received since v4.5-r1, carried to this branch. The filter bar of
 the 5.3 line needs Moodle 5.3 and stays there: this branch keeps its filter line, with the same defects corrected.
 
 ### Upgrading
 
-- **It needs `local_dimensions` v4.5.0.2** (`2024100724`), whose batch reads the cards now use. Replace the files of both
+- **It needs `local_dimensions` v4.5.0.2** (`2024100724` or later), whose batch reads the cards now use. Replace the files of both
   plugins, then run `php admin/cli/upgrade.php`.
 - **A favourite's accessible name is "Favourite: <name>"** and no longer changes with its state. A custom script or test
   that looks for the star by "Add to favourites" or "Remove from favourites" finds it by its title only.
@@ -40,6 +40,9 @@ No database changes.
 
 ### Fixed
 
+- **The shadows are there on a page written right to left.** Core reads the whole stylesheet for such a page and drops a
+  declaration whose colour is written `rgb(0 0 0 / 10%)`. The shadow and veil tokens are written `rgba(0, 0, 0, 0.1)`, the same
+  colour, and a test holds the colour functions of the stylesheet to the forms core's own parser reads.
 - **Names and tags are plain text on a site that has switched off "Remove HTML tags from all activity names"**
   (`formatstringstriptags`). "R&D" was drawn as `R&amp;D`, and a plan, competency or tag with a tag in its name failed
   the whole response, which left the block empty.
@@ -62,7 +65,8 @@ No database changes.
 - **Each favourite star is named after its card.** Every star of a list read alike, and the name changed with the state.
 - **"View more items" counts what it brings**: a favourite released a moment ago was left out of the count.
 - **A star pressed just before another plan status keeps its new state.** Back on *Active* the plan was drawn with the
-  star it had, and the next press undid what the reader had asked for.
+  star it had, and the next press undid what the reader had asked for. A reader who is back on *Active* before the
+  answer arrives sees it on the star on screen.
 - **A failed load leaves a way on.** The cards that had arrived before it are drawn, and going back to *Active* asks again
   for plans that nothing on screen offered.
 - **A released star shows at once** when the block still has cards to fetch, and a failed fetch no longer leaves it drawn
