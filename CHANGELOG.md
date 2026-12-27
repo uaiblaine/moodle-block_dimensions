@@ -4,8 +4,30 @@ All notable changes to this project will be documented in this file.
 
 ## Unreleased
 
+## [v5.2.0.2] - 2026-12-26
+
+The corrections and improvements the Moodle 5.3 line received since v5.2-r1, carried to this branch. The filter bar of
+the 5.3 line needs Moodle 5.3 and stays there: this branch keeps its filter line, with the same defects corrected.
+
+### Upgrading
+
+- **It needs `local_dimensions` v5.2.0.2** (`2026042024`), whose batch reads the cards now use. Replace the files of both
+  plugins, then run `php admin/cli/upgrade.php`.
+- **A favourite's accessible name is "Favourite: <name>"** and no longer changes with its state. A custom script or test
+  that looks for the star by "Add to favourites" or "Remove from favourites" finds it by its title only.
+- **A reviewer no longer gets the *Return to plan* button** after opening a trail step of somebody else's plan.
+- **The settings name the tag fields "Tag 1" and "Tag 2"**, as `local_dimensions` does. Nothing stored changes.
+
+No database changes.
+
 ### Added
 
+- **The block reopens on the plan status chosen last**, while it holds plans. The choice is a user preference,
+  `block_dimensions_planstatus`, declared and exported by the privacy provider and deleted when the block is uninstalled.
+- **`block_dimensions\plan_cards`**, the plugin's API for another plugin: `for_user()` gives the plan cards of
+  a user, one per plan core lets the viewer read, in the layout the caller asks for; `tag_filters()` gives the plan tag
+  fields the block offers. With the third argument of `for_user()`, a user's own list carries the favourite star, which
+  the new `block_dimensions/favourite_star` module makes work outside the block. See the README.
 - **`LICENSE`** beside `COPYING.txt`, both the GPL v3 text, so the package carries the licence file
   the Moodle plugins directory asks for.
 - **`tests/marketplace_readiness_test.php`**, the fleet's plugins directory readiness test: licence
@@ -16,8 +38,47 @@ All notable changes to this project will be documented in this file.
 - **A privacy test that exports as another user**: the export reads the request's subject, never
   `$USER`, which neither the privacy manager nor the data privacy tool switches.
 
+### Fixed
+
+- **Names and tags are plain text on a site that has switched off "Remove HTML tags from all activity names"**
+  (`formatstringstriptags`). "R&D" was drawn as `R&amp;D`, and a plan, competency or tag with a tag in its name failed
+  the whole response, which left the block empty.
+- **Only a plan's own learner stores a return context.** `block_dimensions_set_return_context` accepted anyone core lets
+  read the plan, so a reviewer got a "Return to plan" button for another person's plan. It answers `success: false` for them.
+- **A section whose search or filters hide every card says so where it happens**, with a "Clear filters" button. "No
+  results found." appeared once, below both sections, and only when neither showed a card.
+- **"Continue" reads the whole plan.** A plan whose pending competencies fell outside the five trail steps on the card
+  said "Access".
+- **The keyboard focus is no longer lost** when removing a favourite hides its card, when removing the last favourite
+  reloads the list, when the "View more items" card is replaced by the cards it brought, and when a chip is removed.
+- **The names in a plan card's trail can be read**: two lines at 0.75rem, as wide as the step, never split inside a word.
+  A linked step shows its whole name in a tooltip, under the pointer and on keyboard focus.
+- **A plan card's trail always fits its card.** On a screen with four cards in a row the fifth step was cut at the edge.
+- **The line of a trail no longer crosses the check of a completed step**, and the trail's links are not underlined in
+  dark mode.
+- **A horizontal plan card puts its image above the text wherever the card is narrow.** It looked at the screen's width,
+  so in a side column of a computer the image kept 180 pixels and left the title and the trail a few letters each.
+- **A trail step pressed with Ctrl, Cmd, Shift or Alt opens where the browser puts it** instead of replacing the page.
+- **Each favourite star is named after its card.** Every star of a list read alike, and the name changed with the state.
+- **"View more items" counts what it brings**: a favourite released a moment ago was left out of the count.
+- **A star pressed just before another plan status keeps its new state.** Back on *Active* the plan was drawn with the
+  star it had, and the next press undid what the reader had asked for.
+- **A failed load leaves a way on.** The cards that had arrived before it are drawn, and going back to *Active* asks again
+  for plans that nothing on screen offered.
+- **A released star shows at once** when the block still has cards to fetch, and a failed fetch no longer leaves it drawn
+  as pressed.
+- **A press on a card is not lost while a search is open over a narrow line.** The line folded the search as the press
+  began and the card moved from under the pointer. The fold now waits for the click. A press on a filter's chip in that
+  state releases the filter, which it did not.
+- **Enter in the search with no suggestion highlighted no longer raises a JavaScript error.**
+
 ### Changed
 
+- **Fewer statements per plan card.** The contexts, the trails and the images taken from a plan's first competency are
+  read in one batch for all the cards drawn, so six plans cost the reads of two. Marking a competency as a favourite looks
+  it up in four statements at most, not in a full read of every plan.
+- **The headings of the search suggestions are in sentence case**, in the size and weight of a menu's heading.
+- **The README's pictures of the filter line** are the ones taken with it; those of the 5.3 line now show its own bar.
 - **"Clear all" on the chips row has no underline** (2026042004, D175, D176): it reads in the ink at rest
   and in the brand ink under the pointer, and keeps its size, weight and place.
   The block draws no other link-looking button, and a link inside text keeps core's underline.
@@ -25,15 +86,12 @@ All notable changes to this project will be documented in this file.
   the funnel (`fa-filter`) in place of the sliders, and the open search's eraser is a 24 px square at radius
   xs (ink-muted at rest, `surface-alt` ground and `ink` on hover, the icon buttons' focus ring), named "Clear
   text" by a tooltip of its own after 100 ms instead of a `title` attribute.
-- **Only English ships.** `lang/pt_br` stays in the repository and goes to sites through AMOS; the
-  release package leaves it out (`.gitattributes`).
-- **README**: the same text as `main`, which this branch's code matches. The previous one still
+- **README**: rewritten. The previous one still
   described the filter bar the filter line replaced (the favourites pills, the clear-filters button,
   the mobile toggle). It gains a *Data stored* section (the core `favourite` rows, how long they
   stay, what removes them, what a data request exports and a deletion removes), a *Translations*
   section, and the `block/dimensions:addinstance` default as installed (cloned from
-  `moodle/site:manageblocks`, so manager and editing teacher); its pictures are `main`'s, on
-  Moodle 5.3.
+  `moodle/site:manageblocks`, so manager and editing teacher).
 - Release zips and GitHub downloads now carry `lang/pt_br`, with every other language in the
   repository: many sites install straight from GitHub. The package for the Moodle plugins
   directory stays English-only and is built apart.
