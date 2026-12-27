@@ -187,20 +187,18 @@
 /* ---- trail ---- */
 .trail{display:flex;flex-direction:row;align-items:flex-start;gap:0;margin:.5rem 0 0;padding:.5rem 0 0;overflow-x:auto;list-style:none;}
 .mob .trail{flex-wrap:nowrap;}
-.titem{display:flex;flex-direction:column;align-items:center;position:relative;min-width:50px;flex:1;text-align:center;}
-.mob .titem{min-width:45px;}
+.titem{display:flex;flex-direction:column;align-items:center;position:relative;min-width:60px;flex:1;text-align:center;}
 .titem:not(.last)::after{content:'';position:absolute;top:10px;left:50%;width:100%;height:2px;background:var(--bk-line);z-index:0;}
 .titem.done:not(.last)::after{background:var(--bk-success);}
 .tmark{position:relative;z-index:1;width:20px;height:20px;display:flex;align-items:center;justify-content:center;color:var(--bk-success);}
 .tmark .ic{width:18px;height:18px;}
 .ecircle{width:14px;height:14px;border:var(--bk-empty-ring) solid var(--bk-empty-circle);border-radius:50%;background:var(--bk-surface);}
-.tlabel{font-size:.65rem;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:60px;color:var(--bk-muted);}
-.mob .tlabel{font-size:.6rem;max-width:45px;}
+.tlabel{display:-webkit-box;-webkit-line-clamp:2;line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:.75rem;line-height:1.3;margin-top:4px;padding:0 2px;max-width:100%;color:var(--bk-muted);}
 .tlabel.ok{color:var(--bk-success-text);font-weight:600;}
 .trail.v{flex-direction:column;overflow:visible;}
 .trail.v .titem{flex-direction:row;align-items:center;min-width:0;flex:none;text-align:left;padding:8px 0;}
 .trail.v .tmark{margin-right:8px;flex-shrink:0;}
-.trail.v .tlabel{white-space:normal;max-width:none;font-size:.72rem;margin-top:0;}
+.trail.v .tlabel{margin-top:0;padding:0;}
 .trail.v .titem:not(.last)::after{left:9px;top:calc(50% + 10px);width:2px;height:calc(100% - 10px);}
 
 /* ---- the grid that replaces Bootstrap .row: auto-fill tracks whose floor is
@@ -468,12 +466,12 @@
         <tr>
           <td class="q">default (576–991.98px)</td>
           <td>—</td>
-          <td>Card images 120px. Header is a single <code>space-between</code> row; search row <code>max-width:200px; margin-left:auto</code>; the filter toggle is <code>display:none</code> and the filters host is always open. Pills 0.875rem; trail items 50px with 0.65rem / 60px labels. <span class="rule">styles.css:178-203, 377-385, 879-887</span></td>
+          <td>Card images 120px. Header is a single <code>space-between</code> row; search row <code>max-width:200px; margin-left:auto</code>; the filter toggle is <code>display:none</code> and the filters host is always open. Pills 0.875rem; trail items at least 60px with two-line 0.75rem labels, at every width. <span class="rule">styles.css:178-203, 377-385, 879-887</span></td>
         </tr>
         <tr>
           <td class="q">@media (max-width: 575.98px)</td>
           <td>viewport</td>
-          <td>Header stacks, centres and turns sticky at <code>top:60px</code> with the translucent scrim; search row goes full width; the 36px round toggle appears; the filters host becomes a <code>0fr</code> grid that opens to <code>1fr</code>; pills shrink to 0.8rem, the bar centres its groups and selects go to <code>width:100%</code>; competency image band grows to <b>140px</b>; horizontal plan cards stack with a 160px image; trail items 45px with 0.6rem / 45px labels. The toggle is nested here too, since the control does not exist above the breakpoint — and every declaration inside is a token, so there is no separate dark treatment to call out any more. <span class="rule">styles.css:288-311, 1620-1648, 1653-1692, 1673-1676, 1681-1687, 457-461, 1102-1105, 1126-1129</span></td>
+          <td>Header stacks, centres and turns sticky at <code>top:60px</code> with the translucent scrim; search row goes full width; the 36px round toggle appears; the filters host becomes a <code>0fr</code> grid that opens to <code>1fr</code>; pills shrink to 0.8rem, the bar centres its groups and selects go to <code>width:100%</code>; competency image band grows to <b>140px</b>; horizontal plan cards stack with a 160px image. The toggle is nested here too, since the control does not exist above the breakpoint — and every declaration inside is a token, so there is no separate dark treatment to call out any more. <span class="rule">styles.css:288-311, 1620-1648, 1653-1692, 1673-1676, 1681-1687, 457-461, 1102-1105, 1126-1129</span></td>
         </tr>
         <tr>
           <td class="q">@container dims-card-cell (max-width: 360px)</td>

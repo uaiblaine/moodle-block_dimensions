@@ -1302,6 +1302,7 @@ define(['core/pending'], function(Pending) {
             repaint: repaint,
             closeSearch: closeSearch,
             closePanel: (back) => setPanel(false, back),
+            clearAll: onClearAll,
             step: () => state.step,
         };
     };

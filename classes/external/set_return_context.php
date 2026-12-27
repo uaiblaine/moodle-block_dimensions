@@ -71,7 +71,8 @@ class set_return_context extends external_api {
      *
      * @param int $planid The learning plan ID.
      * @param int $courseid The target course ID (0 to resolve all from the plan).
-     * @return array ['success' => bool]; false when local_dimensions' enablereturnbutton setting is off.
+     * @return array ['success' => bool]; false for a plan that is not the caller's own, and when
+     *     local_dimensions' enablereturnbutton setting is off.
      * @throws \moodle_exception For a guest, when the user cannot read the plan, or for a courseid the
      *     plan's competencies do not link.
      */
@@ -95,6 +96,11 @@ class set_return_context extends external_api {
 
         // Verify the user can read this plan (security check).
         $plan = api::read_plan($planid);
+
+        // Core also lets a reviewer read the plan. The return button is the learner's, as on local_dimensions' pages.
+        if ((int) $plan->get('userid') !== (int) $USER->id) {
+            return ['success' => false];
+        }
 
         // Check the return button feature is enabled.
         if (!get_config('local_dimensions', 'enablereturnbutton')) {

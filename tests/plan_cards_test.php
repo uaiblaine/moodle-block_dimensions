@@ -171,11 +171,14 @@ final class plan_cards_test extends advanced_testcase {
 
         $favourite = $cards[$plans['active']];
         $this->assertTrue($favourite['isfavourite']);
-        $this->assertSame(get_string('removefromfavourites', 'block_dimensions'), $favourite['favouritearialabel']);
+        $this->assertSame(
+            get_string('favouritename', 'block_dimensions', $favourite['name']),
+            $favourite['favouritearialabel']
+        );
         $this->assertSame(get_string('removefromfavourites', 'block_dimensions'), $favourite['favouritetitle']);
         $other = $cards[$plans['complete']];
         $this->assertFalse($other['isfavourite']);
-        $this->assertSame(get_string('addtofavourites', 'block_dimensions'), $other['favouritearialabel']);
+        $this->assertSame(get_string('favouritename', 'block_dimensions', $other['name']), $other['favouritearialabel']);
         $this->assertSame(get_string('addtofavourites', 'block_dimensions'), $other['favouritetitle']);
 
         // The star is drawn by the card's own template, pressed for the favourite.

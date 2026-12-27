@@ -246,8 +246,7 @@
     <span class="px">0.82rem / 600</span><span><b>Competency count text</b></span><span></span>
     <span class="px">0.8125rem</span><span><b>Search input</b></span><span></span>
     <span class="px">0.75rem / 600</span><span><b>Tag chip</b> · filter count badge · plan status chip</span><span></span>
-    <span class="px">0.72rem</span><span><b>Trail label, vertical</b> — 2-line clamp</span><span></span>
-    <span class="px">0.65rem</span><span><b>Trail label, horizontal</b> — ellipsis at 60px <small>(0.6rem / 45px below 576px)</small></span><span></span>
+    <span class="px">0.75rem</span><span><b>Trail label, both layouts</b> — 2-line clamp at every width</span><span></span>
   </div>
   <p class="note">Font is inherited from Boost — the block sets no family of its own. Fixed geometry worth knowing: card image <b>120px</b> (100px ≥992px, 140px ≤576px); horizontal card image column <b>180px</b> (min-height 180px, 160px stacked); favourite button <b>32px</b> circle at 8px; trail marker <b>20px</b> with a <b>14px</b> empty circle; pill platter <b>44px</b> tall with a <b>36px</b> inner row and 4px padding; both card lists on <code>repeat(auto-fill,minmax(var(--dims-card-track-min),1fr))</code> tracks with a 1rem gap, the floor <code>min(19rem,100%)</code> for plan cards, <code>min(26rem,100%)</code> once the list holds horizontal plan cards and <code>min(360px,100%)</code> for competencies — the width sets the column count against the block column rather than the viewport, and the <code>100%</code> cap keeps a single track inside a block narrower than the floor. The horizontal card's title now carries <code>padding-right:1.75rem</code> so it clears the favourite star.</p>
 </div>

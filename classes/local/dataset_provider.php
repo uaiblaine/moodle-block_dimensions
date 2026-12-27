@@ -57,6 +57,12 @@ class dataset_provider {
     /** @var array Context of each template this provider has resolved, keyed by template id. */
     protected $templatecontexts = [];
 
+    /** @var array Trail payload of each plan this provider has read, keyed by plan id. */
+    protected $trails = [];
+
+    /** @var array Metadata of the first competency of the plans with no image of their own, keyed by competency id. */
+    protected $firstcompetencymetadata = [];
+
     /**
      * Constructor.
      *
@@ -269,6 +275,24 @@ class dataset_provider {
             [$planfavids, $compfavids] = $this->preload_favourite_ids($this->userid);
         }
 
+        if ($loadgroup !== 'competency') {
+            $drawnplans = array_filter($bucketplans, function (plan $plan) use (
+                $isactivebucket,
+                $favouritesonly,
+                $planfavids
+            ): bool {
+                if (!$isactivebucket) {
+                    return true;
+                }
+                $templateid = $plan->get('templateid') ? (int) $plan->get('templateid') : null;
+                [, $displaymode] = $this->resolve_plan_display_context($templateid);
+
+                return $displaymode == constants::DISPLAYMODE_PLAN
+                    && (!$favouritesonly || isset($planfavids[(int) $plan->get('id')]));
+            });
+            $this->prefetch_plan_card_data($drawnplans);
+        }
+
         $competencycards = [];
         $plancards = [];
         $seencompetencies = [];
@@ -417,6 +441,7 @@ class dataset_provider {
         $offerstar = $favourites && !$viewonly && self::is_favourites_enabled();
         $planfavids = $offerstar ? $this->favourite_ids((int) $USER->id, 'plan') : [];
         $this->prefetch_template_metadata($this->plans);
+        $this->prefetch_plan_card_data($this->plans);
 
         $cards = [];
         foreach ($this->plans as $plan) {
@@ -436,7 +461,11 @@ class dataset_provider {
                 ]);
             }
 
-            $cards[$planid] = array_merge($card, $this->favourite_fields($offerstar, isset($planfavids[$planid])));
+            $cards[$planid] = array_merge($card, $this->favourite_fields(
+                $offerstar,
+                isset($planfavids[$planid]),
+                $card['name']
+            ));
         }
 
         return $cards;
@@ -490,6 +519,72 @@ class dataset_provider {
     }
 
     /**
+     * Read what the cards of the given plans need in one batch each, ahead of {@see build_plan_card()}.
+     *
+     * Every card needs its trail, the context of each trail competency, the context of its template
+     * when the template names a custom type, and its first competency's image when it has none of its
+     * own. Read card by card, the last three cost a few statements per plan. The trails stay one
+     * cache read per plan, and one statement per plan while cold: {@see plan_trail_cache} has no
+     * call for many plans.
+     *
+     * Only what is missing afterwards is read by the card itself, so a plan whose trail cannot be
+     * read costs its own card the trail and no other card anything.
+     *
+     * @param array $plans The plans about to be drawn, whose template metadata is already resolved.
+     * @return void
+     */
+    protected function prefetch_plan_card_data(array $plans): void {
+        $templateids = [];
+        $competencyids = [];
+        $firstcompetencyids = [];
+        foreach ($plans as $plan) {
+            $templateid = $plan->get('templateid') ? (int) $plan->get('templateid') : null;
+            [$templatemetadata] = $this->resolve_plan_display_context($templateid);
+            if ($templateid && !empty($templatemetadata['type'])) {
+                $templateids[] = $templateid;
+            }
+
+            try {
+                $traildata = $this->trail_data(
+                    (int) $plan->get('id'),
+                    $templateid,
+                    (int) $plan->get('status') === plan::STATUS_COMPLETE
+                );
+            } catch (\Exception $e) {
+                // The plan's own card reads the trail again and reports the failure.
+                continue;
+            }
+            $ids = array_map('intval', array_column($traildata['competencies'], 'id'));
+            array_push($competencyids, ...$ids);
+            if ($ids && empty($templatemetadata['templatecardimageurl'])) {
+                $firstcompetencyids[$ids[0]] = $ids[0];
+            }
+        }
+
+        $this->template_contexts($templateids);
+        $this->competency_contexts($competencyids);
+        $firstcompetencyids = array_diff_key($firstcompetencyids, $this->firstcompetencymetadata);
+        if ($firstcompetencyids) {
+            $this->firstcompetencymetadata += $this->fetch_bulk_competency_metadata(array_values($firstcompetencyids));
+        }
+    }
+
+    /**
+     * The trail of one plan, read once per provider.
+     *
+     * @param int $planid Plan id.
+     * @param int|null $templateid Template id.
+     * @param bool $iscomplete Whether the plan's status is complete.
+     * @return array The payload of {@see plan_trail_cache::get_trail_data()}.
+     * @throws \Exception If the trail cannot be read.
+     */
+    protected function trail_data(int $planid, ?int $templateid, bool $iscomplete): array {
+        $this->trails[$planid] ??= plan_trail_cache::get_trail_data($planid, $this->userid, $templateid, $iscomplete);
+
+        return $this->trails[$planid];
+    }
+
+    /**
      * Whether an item is one this provider builds its cards from: a plan core lists for the user,
      * or a competency of one of those plans.
      *
@@ -502,24 +597,62 @@ class dataset_provider {
      * @return bool
      */
     public function lists_item(string $itemtype, int $itemid): bool {
-        foreach ($this->plans as $plan) {
-            if ($itemtype === 'plan') {
-                if ((int) $plan->get('id') === $itemid) {
-                    return true;
-                }
-                continue;
-            }
+        if ($itemtype !== 'plan') {
+            return $this->lists_competency($itemid);
+        }
 
-            try {
-                $competencies = $this->fetch_plan_competencies_api($plan);
-            } catch (\Exception $e) {
-                // A plan whose competencies cannot be read lists none of them, as in the dataset.
+        foreach ($this->plans as $plan) {
+            if ((int) $plan->get('id') === $itemid) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Whether a competency is one of those of a plan core lists for the user.
+     *
+     * One statement per source instead of a full read of every plan. The sources and their order are
+     * those of {@see \core_competency\plan::get_competencies()}: the archive of a completed plan,
+     * the template of one based on it, the plan itself otherwise. Being in the list is the right to
+     * read the plan, so nothing else is asked.
+     *
+     * @param int $competencyid Competency id.
+     * @return bool
+     */
+    protected function lists_competency(int $competencyid): bool {
+        global $DB;
+
+        $archived = [];
+        $templateids = [];
+        $manual = [];
+        foreach ($this->plans as $plan) {
+            $planid = (int) $plan->get('id');
+            $templateid = (int) $plan->get('templateid');
+            if ((int) $plan->get('status') === plan::STATUS_COMPLETE) {
+                $archived[$planid] = $planid;
+            } else if ($templateid) {
+                $templateids[$templateid] = $templateid;
+            } else {
+                $manual[$planid] = $planid;
+            }
+        }
+
+        $sources = [
+            ['competency_plancomp', 'planid', $manual, []],
+            ['competency_templatecomp', 'templateid', $templateids, []],
+            ['competency_usercompplan', 'planid', $archived, ['userid' => $this->userid]],
+        ];
+        foreach ($sources as [$table, $field, $ids, $extra]) {
+            if (!$ids) {
                 continue;
             }
-            foreach ($competencies as $compdata) {
-                if ((int) $compdata->competency->get('id') === $itemid) {
-                    return true;
-                }
+            [$insql, $params] = $DB->get_in_or_equal(array_values($ids), SQL_PARAMS_NAMED);
+            $where = "competencyid = :competencyid AND {$field} {$insql}" . ($extra ? ' AND userid = :userid' : '');
+            if ($DB->record_exists_select($table, $where, $params + $extra + ['competencyid' => $competencyid])) {
+                // A link can outlive its competency; core's own reads join it away.
+                return $DB->record_exists('competency', ['id' => $competencyid]);
             }
         }
 
@@ -548,7 +681,7 @@ class dataset_provider {
      *
      * A competency's name belongs to its framework's context ({@see \core_competency\competency::get_context()}),
      * which is where core formats it; an id the database does not hold falls back to the system
-     * context.
+     * context. The context rows come with the same query ({@see preloaded_contexts()}).
      *
      * @param array $competencyids Competency ids.
      * @return array<int, \context> Keyed by competency id.
@@ -566,19 +699,15 @@ class dataset_provider {
 
         if (!empty($missing)) {
             [$insql, $params] = $DB->get_in_or_equal(array_values($missing), SQL_PARAMS_NAMED);
-            $rows = $DB->get_records_sql_menu(
-                "SELECT c.id, f.contextid
+            $ctxselect = \core\context_helper::get_preload_record_columns_sql('ctx');
+            $this->competencycontexts += $this->preloaded_contexts($missing, $DB->get_records_sql(
+                "SELECT c.id, f.contextid, {$ctxselect}
                    FROM {competency} c
                    JOIN {competency_framework} f ON f.id = c.competencyframeworkid
+                   JOIN {context} ctx ON ctx.id = f.contextid
                   WHERE c.id {$insql}",
                 $params
-            );
-            foreach ($missing as $competencyid) {
-                $context = isset($rows[$competencyid])
-                    ? \context::instance_by_id((int) $rows[$competencyid], IGNORE_MISSING)
-                    : false;
-                $this->competencycontexts[$competencyid] = $context ?: \context_system::instance();
-            }
+            ));
         }
 
         $contexts = [];
@@ -596,15 +725,55 @@ class dataset_provider {
      * @return \context The template's context, or the system context for an id the database does not hold.
      */
     protected function template_context(int $templateid): \context {
-        global $DB;
-
-        if (!isset($this->templatecontexts[$templateid])) {
-            $contextid = $DB->get_field('competency_template', 'contextid', ['id' => $templateid]);
-            $context = $contextid ? \context::instance_by_id((int) $contextid, IGNORE_MISSING) : false;
-            $this->templatecontexts[$templateid] = $context ?: \context_system::instance();
-        }
+        $this->template_contexts([$templateid]);
 
         return $this->templatecontexts[$templateid];
+    }
+
+    /**
+     * Read the contexts of the given templates in one query, for the ones not yet known.
+     *
+     * @param array $templateids Template ids.
+     * @return void
+     */
+    protected function template_contexts(array $templateids): void {
+        global $DB;
+
+        $missing = array_diff_key(array_combine($templateids, $templateids), $this->templatecontexts);
+        if (empty($missing)) {
+            return;
+        }
+
+        [$insql, $params] = $DB->get_in_or_equal(array_values($missing), SQL_PARAMS_NAMED);
+        $ctxselect = \core\context_helper::get_preload_record_columns_sql('ctx');
+        $this->templatecontexts += $this->preloaded_contexts($missing, $DB->get_records_sql(
+            "SELECT t.id, t.contextid, {$ctxselect}
+               FROM {competency_template} t
+               JOIN {context} ctx ON ctx.id = t.contextid
+              WHERE t.id {$insql}",
+            $params
+        ));
+    }
+
+    /**
+     * Turn rows that carry a context's preload columns into contexts, with no further read.
+     *
+     * @param array $ids The ids asked for.
+     * @param array $rows Rows keyed by id, each with contextid and the preload columns of that context.
+     * @return array<int, \context> Keyed by id; the system context for an id with no row.
+     */
+    protected function preloaded_contexts(array $ids, array $rows): array {
+        $contexts = [];
+        foreach ($ids as $id) {
+            $context = false;
+            if (isset($rows[$id])) {
+                \core\context_helper::preload_from_record($rows[$id]);
+                $context = \context::instance_by_id((int) $rows[$id]->contextid, IGNORE_MISSING);
+            }
+            $contexts[$id] = $context ?: \context_system::instance();
+        }
+
+        return $contexts;
     }
 
     /**
@@ -635,7 +804,7 @@ class dataset_provider {
         // Only an active plan's card offers the toggle: the other buckets hold plans finished or under review.
         $isactive = self::bucket_of((int) $plan->get('status')) === self::BUCKET_ACTIVE;
 
-        return array_merge($card, $this->favourite_fields($isactive, isset($planfavids[$planid])));
+        return array_merge($card, $this->favourite_fields($isactive, isset($planfavids[$planid]), $card['name']));
     }
 
     /**
@@ -645,20 +814,22 @@ class dataset_provider {
      * With them disabled toggle_favourite refuses every call and filters.js ignores the click, so a
      * star drawn anyway would be a focusable pressed/unpressed button that does nothing.
      *
+     * The accessible name holds the card's name and stays fixed, because aria-pressed says the state;
+     * the title says what a press does next, so it changes with the state.
+     *
      * @param bool $offerable Whether this card can carry the toggle while favourites are enabled.
      * @param bool $isfavourite Whether the item is one of the user's favourites.
+     * @param string $name The card's name as plain text, from {@see format_plain()}.
      * @return array{showfavourite: bool, isfavourite: bool, favouritearialabel: string, favouritetitle: string}
      */
-    protected function favourite_fields(bool $offerable, bool $isfavourite): array {
-        $label = $isfavourite
-            ? get_string('removefromfavourites', 'block_dimensions')
-            : get_string('addtofavourites', 'block_dimensions');
-
+    protected function favourite_fields(bool $offerable, bool $isfavourite, string $name): array {
         return [
             'showfavourite' => $offerable && self::is_favourites_enabled(),
             'isfavourite' => $isfavourite,
-            'favouritearialabel' => $label,
-            'favouritetitle' => $label,
+            'favouritearialabel' => get_string('favouritename', 'block_dimensions', $name),
+            'favouritetitle' => $isfavourite
+                ? get_string('removefromfavourites', 'block_dimensions')
+                : get_string('addtofavourites', 'block_dimensions'),
         ];
     }
 
@@ -862,7 +1033,7 @@ class dataset_provider {
 
         $metadata = $bulkmetadata[$competencyid] ?? null;
         $card = $this->build_competency_card($planid, $competencyid, $competency, $metadata);
-        $card = array_merge($card, $this->favourite_fields(true, isset($compfavids[$competencyid])));
+        $card = array_merge($card, $this->favourite_fields(true, isset($compfavids[$competencyid]), $card['name']));
 
         return ['counted' => true, 'card' => $card];
     }
@@ -1081,8 +1252,7 @@ class dataset_provider {
         $hasitemsbeforetrail = $trailpayload['hasitemsbeforetrail'];
         $hasitemsaftertrail = $trailpayload['hasitemsaftertrail'];
         $competencytrail = $trailpayload['competencytrail'];
-
-        $haspartialtrail = $this->has_partial_trail($competencytrail);
+        $haspartialtrail = $trailpayload['haspartialtrail'];
 
         $planname = $this->format_plain($plan->get('name'), $plan->get_context());
         $buttondata = $this->get_plan_button_data($planname, $haspartialtrail, $bucket);
@@ -1178,11 +1348,12 @@ class dataset_provider {
             'totalcompetencies' => 0,
             'hasitemsbeforetrail' => false,
             'hasitemsaftertrail' => false,
+            'haspartialtrail' => false,
             'competencytrail' => [],
         ];
 
         try {
-            $traildata = plan_trail_cache::get_trail_data($planid, $this->userid, $templateid, $iscomplete);
+            $traildata = $this->trail_data($planid, $templateid, $iscomplete);
             $payload['totalcompetencies'] = $traildata['total'];
 
             if ($payload['totalcompetencies'] <= 0) {
@@ -1192,7 +1363,8 @@ class dataset_provider {
             // Image fallback: use first competency's cached image if template has none.
             if (!$payload['imageurl']) {
                 $firstcompid = (int)$traildata['competencies'][0]['id'];
-                $firstmeta = competency_metadata_cache::get_competency_metadata($firstcompid);
+                $firstmeta = $this->firstcompetencymetadata[$firstcompid]
+                    ?? competency_metadata_cache::get_competency_metadata($firstcompid);
                 $payload['imageurl'] = $firstmeta['cardimageurl'] ?? null;
             }
 
@@ -1205,6 +1377,8 @@ class dataset_provider {
             $trail = $this->select_trail_competencies($competencydata, $lastcompletedindex);
 
             $payload['competencytrail'] = $trail;
+            // Decided on every competency of the plan: the window can leave the pending ones out.
+            $payload['haspartialtrail'] = $this->has_partial_trail($competencydata);
             $payload['hasitemsbeforetrail'] = ($trailstartindex > 0);
             $payload['hasitemsaftertrail'] = (($trailstartindex + count($trail)) < count($competencydata));
         } catch (\Exception $e) {
@@ -1253,9 +1427,9 @@ class dataset_provider {
     }
 
     /**
-     * Whether a trail has both completed and pending items.
+     * Whether a plan has both completed and pending competencies.
      *
-     * @param array $competencytrail Trail items.
+     * @param array $competencytrail Every competency of the plan, not the items the card shows.
      * @return bool
      */
     protected function has_partial_trail(array $competencytrail): bool {
