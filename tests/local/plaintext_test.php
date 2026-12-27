@@ -16,9 +16,6 @@
 
 namespace block_dimensions\local;
 
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
-
 /**
  * Tests for the plain spelling of a name, under both values of formatstringstriptags.
  *
@@ -28,8 +25,8 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @package    block_dimensions
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_dimensions\local\plaintext
  */
-#[CoversClass(plaintext::class)]
 final class plaintext_test extends \advanced_testcase {
     /**
      * Stored names and the text a reader sees on a site with formatstringstriptags off.
@@ -58,8 +55,8 @@ final class plaintext_test extends \advanced_testcase {
      * @param string $stored The stored name.
      * @param string $expected The plain spelling.
      * @return void
+     * @dataProvider names_provider
      */
-    #[DataProvider('names_provider')]
     public function test_setting_off_gives_the_text(string $stored, string $expected): void {
         $this->resetAfterTest();
         set_config('formatstringstriptags', 0);
@@ -76,8 +73,8 @@ final class plaintext_test extends \advanced_testcase {
      *
      * @param string $stored The stored name.
      * @return void
+     * @dataProvider names_provider
      */
-    #[DataProvider('names_provider')]
     public function test_setting_on_changes_nothing(string $stored): void {
         $this->resetAfterTest();
         set_config('formatstringstriptags', 1);
