@@ -17,7 +17,8 @@ tags, colours, trail data) comes from that plugin's MUC caches
 (`competency_metadata_cache`, `template_metadata_cache`, `plan_trail_cache`).
 It defines **no database tables of its own** (`db/` has no `install.xml`); the
 only persistent data it produces is **favourites in the core `favourite`
-table** under component `block_dimensions`. Depends on `tool_lp` (core) and
+table** under component `block_dimensions` and one user preference,
+`block_dimensions_planstatus`. Depends on `tool_lp` (core) and
 `local_dimensions` (`version.php` `$plugin->dependencies`).
 
 **One branch per Moodle version** (since v*-r1, 2026-10-15), each `$plugin->supported = [N, N]`
@@ -135,10 +136,10 @@ missing, so an `amd/src` edit reaches the page only after
 silently tests the old build.
 
 **Run `tests/jsharness/run.sh --mutants` before committing any `amd/src` change.**
-It is a headless-Chromium suite over the real modules (318 checks: web service
+It is a headless-Chromium suite over the real modules (326 checks: web service
 calls stay pending until a scenario settles them, so it reaches orderings Behat
 cannot - a failed switch under a typed search, a retry over a late response),
-and the mutant mode re-breaks every fix it pins (116 mutants) and fails if any
+and the mutant mode re-breaks every fix it pins (119 mutants) and fails if any
 survives or no longer applies. A `NOT APPLIED` line means a guarded pattern moved
 and its mutant must be ported in `tests/jsharness/mutants.py`. It reads `amd/src`
 directly (`runner.py` also copies `filter_line.js`), so it needs no grunt run and says nothing about a stale `amd/build`;
@@ -579,7 +580,9 @@ the block's lifecycle at which it could work, and a helper that silently does
 nothing is worse than an absent one. It is safe here specifically because the
 block renders nothing outside its own subtree — no `core/modal`, no
 `document.body` append — so there is no node a body class would have reached
-that the root class does not.
+that the root class does not. The one exception is a plan card another plugin
+draws (`plan_cards`), outside that root: the one Bootstrap 5 utility it uses has
+a rule of its own beside `.trail-item`, held by `card_layout_test`.
 
 Add a family to the polyfill *before* using its BS5 name;
 `bootstrap_compat_test` fails the build on a BS5 utility the polyfill does not

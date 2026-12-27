@@ -1418,4 +1418,35 @@ final class card_layout_test extends \basic_testcase {
         $this->assertGreaterThan(315, $sidebyside);
         $this->assertLessThanOrEqual(16 * (int) $track[1], $sidebyside);
     }
+
+    /**
+     * The state of a trail step stays out of sight on a card drawn outside the block, on Moodle 4.5 too.
+     *
+     * The polyfill of Bootstrap 5's visually-hidden is gated on the block's root, which a card of
+     * {@see \block_dimensions\plan_cards} does not have around it. Every hidden text of the plan card is
+     * a trail step's, so one rule under the host class reaches them all.
+     *
+     * @return void
+     */
+    public function test_a_card_outside_the_block_hides_the_state_of_its_steps(): void {
+        $found = [];
+        foreach ($this->flat_rules() as $rule) {
+            if ($rule['at'] === '' && $rule['selector'] === '.block_dimensions .trail-item .visually-hidden') {
+                $found += $this->declarations($rule['body']);
+            }
+        }
+        $this->assertSame('absolute', $found['position'] ?? '');
+        $this->assertSame('1px', $found['width'] ?? '');
+        $this->assertSame('hidden', $found['overflow'] ?? '');
+
+        $template = (string) file_get_contents(__DIR__ . '/../../templates/plan_card.mustache');
+        $markup = (string) preg_replace(['/\{\{!.*?\}\}\s*\n(?=<|\{\{)/s', '/\{\{\{?[^}]*\}?\}\}/'], '', $template);
+        $document = new \DOMDocument();
+        @$document->loadHTML('<?xml encoding="UTF-8">' . $markup);
+        $xpath = new \DOMXPath($document);
+        $hidden = '//*[contains(concat(" ", @class, " "), " visually-hidden ")]';
+        $instep = '[ancestor::*[contains(concat(" ", @class, " "), " trail-item ")]]';
+        $this->assertGreaterThan(0, $xpath->query($hidden)->length);
+        $this->assertSame($xpath->query($hidden)->length, $xpath->query($hidden . $instep)->length);
+    }
 }

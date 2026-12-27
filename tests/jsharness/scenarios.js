@@ -2388,6 +2388,74 @@ async function releasedStar() {
         && favChecked(f.c, 'plan') === 'false', [f.ncalls(), errorShown(f.c), favChecked(f.c, 'plan')]);
 }
 
+// A learner with no favourite whose load of the rest fails, on a page that opens on a remembered bucket: back on
+// Active nothing on screen offers the plans that are missing, so going there asks for them again.
+async function restNobodyOffers() {
+    const none = () => base({plancounts: {active: 2, review: 0, complete: 1}, hasplancards: false, hascompetencies: false, totalplans: 2,
+        totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true});
+    const b = mount({openstatus: 'complete', favouritesenabled: true});
+    b.respond(0, none());
+    await settle();
+    b.fail(1);
+    await settle();
+    // The bucket's answer finds the competencies missing under no star, and asks for them; not for the plans.
+    b.respond(2, base({planstatus: 'complete', plancounts: {active: 2, review: 0, complete: 1}, plancards: [card(41, 'Done')],
+        competencycards: [], totalplans: 1, favouritesenabled: true}));
+    await settle();
+    check('rest nobody offers: on another bucket the missing competencies alone are asked for again', b.ncalls() === 4
+        && b.call(3).args.loadgroup === 'competency', [b.ncalls(), b.ncalls() > 3 && b.call(3).args]);
+    if (b.ncalls() === 4) {
+        b.fail(3);
+        await settle();
+    }
+    pill(b.c, 'active').click();
+    await settle();
+    check('rest nobody offers: back on Active both lists are asked for', b.ncalls() === 5 && b.call(4).args.loadgroup === ''
+        && b.call(4).args.planstatus === 'active' && empty(b.c) === '', [b.ncalls(), b.ncalls() > 4 && b.call(4).args, empty(b.c)]);
+    if (b.ncalls() === 5) {
+        b.respond(4, fullActive());
+        await settle();
+    }
+    check('rest nobody offers: they show', JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && JSON.stringify(ids(b.c, 'competency')) === '[11,12]',
+        [ids(b.c, 'plan'), ids(b.c, 'competency')]);
+}
+
+// The first dataset brings a favourite competency and no favourite plan; the plans' load fails.
+async function failedRestDrawsTheFirst() {
+    const b = mount({favouritesenabled: true});
+    b.respond(0, base({hasplancards: false, competencycards: [card(11, 'Comp one', {isfavourite: true})], totalplans: 2, totalcompetencies: 2,
+        hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true}));
+    await settle();
+    check('failed rest: precondition: the plans are on their way and nothing is drawn', b.ncalls() === 2
+        && b.call(1).args.loadgroup === 'plan' && allIds(b.c, 'competency').length === 0, [b.ncalls(), allIds(b.c, 'competency')]);
+    b.fail(1);
+    await settle();
+    check('failed rest: the favourite competency shows beside the error', errorShown(b.c) && JSON.stringify(ids(b.c, 'competency')) === '[11]',
+        [errorShown(b.c), ids(b.c, 'competency')]);
+    check('failed rest: its section does not say that nothing matched', !sectionSays(b.c, 'competency') && favChecked(b.c, 'competency') === 'true',
+        [sectionSays(b.c, 'competency'), favChecked(b.c, 'competency')]);
+}
+
+// A plan's star answers after the reader moved to another bucket.
+async function keptStar() {
+    const b = mount({favouritesenabled: true});
+    b.respond(0, base({plancards: [card(1, 'Alpha', {isfavourite: true, whole: true}), card(2, 'Beta', {isfavourite: true, whole: true})],
+        competencycards: [], totalplans: 2, favouritesenabled: true}));
+    await settle();
+    b.c.querySelector('.dims-fav-btn[data-fav-id="1"]').click(); // Call 1.
+    pill(b.c, 'review').click(); // Call 2.
+    await settle();
+    b.respond(1, {isfavourite: false});
+    await settle();
+    b.respond(2, reviewBucket(true));
+    await settle();
+    pill(b.c, 'active').click();
+    await settle();
+    const pressed = (id) => { const s = b.c.querySelector('.dims-fav-btn[data-fav-id="' + id + '"]'); return s && s.getAttribute('aria-pressed'); };
+    check('kept star: back on Active the plan reads released', pressed(1) === 'false', pressed(1));
+    check('kept star: control: the other plan keeps its star', pressed(2) === 'true', pressed(2));
+}
+
 // In run order. Scenarios share the page, so each mounts its own blocks and settles what it started.
 const SCENARIOS = [
     basics,
@@ -2434,6 +2502,9 @@ const SCENARIOS = [
     rememberedBucket,
     statusPreference,
     releasedStar,
+    restNobodyOffers,
+    failedRestDrawsTheFirst,
+    keptStar,
 ];
 
 // The family of a check: its name up to the first ': '.

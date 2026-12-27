@@ -1071,16 +1071,14 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
             btn.setAttribute('aria-pressed', nowFav ? 'true' : 'false');
             btn.setAttribute('title', title);
 
-            // Update the card data too: a card redrawn from it later (a bucket round trip) must carry the
-            // title that matches its state.
-            const cards = itemtype === 'plan' ? state.rawDataset.plancards : state.rawDataset.competencycards;
-            for (let i = 0; i < cards.length; i++) {
-                if (cards[i].id === itemid) {
-                    cards[i].isfavourite = nowFav;
-                    cards[i].favouritetitle = title;
-                    break;
-                }
-            }
+            // Update the card data too: a card redrawn from it later (a bucket round trip) must carry its
+            // state and the title that matches it. The plans with a star are the active ones, which are kept
+            // apart while another bucket is on screen.
+            const kept = itemtype === 'plan' ? state.statusCards.active : state.rawDataset.competencycards;
+            (kept || []).filter((card) => card.id === itemid).forEach((card) => {
+                card.isfavourite = nowFav;
+                card.favouritetitle = title;
+            });
 
             // The line's star is updated in place, never rebuilt, so the focus stays on the card's
             // star the user just activated (WCAG 2.4.3).
@@ -1238,12 +1236,12 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
      * Put a status bucket's kept plan cards back in the dataset the grid renders from.
      *
      * The active bucket can still hold only the favourite plans of the favourites-only first
-     * request. Such a list is shown under the favourites pill, whose ghost card offers the rest:
-     * under "Show all" it would sit beside a count the grid does not hold, with nothing to load
-     * the missing plans. Two cases leave the filter off, and the rest of the list is fetched
-     * instead: a search, which runs over every card (see searchNeedsPlans()), and favourites
-     * being disabled, when neither the pill nor its ghost card is drawn (see
-     * loadWhatFavouritesLeftOut()).
+     * request. Such a list is shown under the pressed star, whose ghost card offers the rest: with
+     * the star up it would sit beside a count the grid does not hold, with nothing to load the
+     * missing plans. Three cases leave the filter off, and the rest of the list is fetched instead
+     * (see loadWhatFavouritesLeftOut()): a search, which runs over every card; favourites being
+     * disabled, when neither the star nor its ghost card is drawn; and a learner with no favourite
+     * plan, whose load of the rest failed.
      *
      * @param {Object} state Application state.
      * @param {string} bucket 'active', 'review' or 'complete'.
@@ -1321,14 +1319,9 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
             showBucketCards(state, bucket);
             rerender(container, state, options);
             /* The kept active list can still miss plans that nothing on screen offers; see
-               showBucketCards(). They are fetched under a search, as the search handler would,
-               and while favourites are disabled; see loadWhatFavouritesLeftOut(). Plans already
-               on their way are not asked for again; see loadGroupDataset(). */
-            if (state.normalizedSearch.plan && searchNeedsPlans(state)) {
-                loadGroupDataset(container, state, options, 'plan');
-            } else {
-                loadWhatFavouritesLeftOut(container, state, options);
-            }
+               showBucketCards(). Plans already on their way are not asked for again; see
+               loadGroupDataset(). */
+            loadWhatFavouritesLeftOut(container, state, options);
             return Promise.resolve();
         }
 
@@ -1394,13 +1387,9 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
             /* Fetch what the bucket gone back to is missing and nothing on screen offers, as the
                cached path above does and for the reasons given there. A response that disabled
                favourites during the switch, followed by a failed fetch of what they left out,
-               would otherwise leave the active list at its favourite plans, with no pill and no
+               would otherwise leave the active list at its favourite plans, with no star and no
                ghost card to reach the rest. */
-            if (searched && searchNeedsPlans(state)) {
-                loadGroupDataset(container, state, options, 'plan');
-            } else {
-                loadWhatFavouritesLeftOut(container, state, options);
-            }
+            loadWhatFavouritesLeftOut(container, state, options);
         });
     }
 
@@ -1508,6 +1497,11 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
                 forgetGroupRequest(state, loadPlans, loadCompetencies);
                 endGroupLoad(container, state, options.labels);
                 showError(container, options.labels.loaderror);
+                if (!TYPES.some((type) => state.cardsRendered[type])) {
+                    // The cards of the first dataset waited for this load to be drawn with its own.
+                    rerender(container, state, options);
+                    return;
+                }
                 // No render follows a failure: the empty-state line held for this load is settled here.
                 updateEmptyState(container, state, options.labels);
                 settleFocusRequest(container, state);
@@ -1540,13 +1534,14 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
     }
 
     /**
-     * Fetch whole every card list that still holds only the favourites of the first request, once
-     * favourites are disabled.
+     * Fetch whole every card list that still holds only the favourites of the first request and has
+     * nothing on screen to offer the rest.
      *
-     * A response says so when an admin disables favourites in the middle of a session, and
-     * state.applySharedMetadata() then drops the favourites filters. The lists those filters
-     * narrowed can still miss their other cards, and with favourites off nothing on screen offers
-     * them: no favourites pill, no ghost card.
+     * A section under its star has its ghost card for that. The star is up, with cards still missing,
+     * under a search, which runs over every card; once a response disables favourites, when
+     * state.applySharedMetadata() drops both stars and no ghost card is drawn; and after a load of the
+     * rest that failed. Only the active bucket can miss plans, so while favourites are on they wait
+     * until it is the one on screen.
      *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
@@ -1554,9 +1549,11 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
      * @return {Promise}
      */
     function loadWhatFavouritesLeftOut(container, state, options) {
-        const plans = !state.fullDatasetLoaded.plan && state.hasnonfavouriteplans;
-        const competencies = !state.fullDatasetLoaded.competency && state.hasnonfavouritecompetencies;
-        if (state.favouritesEnabled || (!plans && !competencies)) {
+        const unoffered = (type) => !state.fullDatasetLoaded[type] && !state.favouriteFilterActive[type];
+        const plans = unoffered('plan') && state.hasnonfavouriteplans
+            && (state.planStatus === 'active' || !state.favouritesEnabled);
+        const competencies = unoffered('competency') && state.hasnonfavouritecompetencies;
+        if (!plans && !competencies) {
             return Promise.resolve();
         }
         return loadGroupDataset(container, state, options, loadGroupFor(plans, competencies));

@@ -150,10 +150,10 @@ define([], function() {
      * settings, whichever status bucket or card type it was asked for, and each is the server's
      * latest word on them. Every response handler in filters.js calls this before merging the cards
      * it asked for, so no handler can leave one of them stale: the counts and hasactiveplans decide
-     * which status pills are drawn, and the other two shape the filter bar.
+     * which status pills are drawn, and the other two shape the filter line.
      *
      * Favourites can be disabled by an admin in the middle of a session. Both favourites filters
-     * are then dropped: the bar draws no favourites pill and the grid no ghost card while they are
+     * are then dropped: the line draws no star and the grid no ghost card while they are
      * off, so a filter left on would hide the other cards with nothing on screen to show them. The
      * lists still holding only the favourites of the first request are fetched by filters.js; see
      * loadWhatFavouritesLeftOut() there.

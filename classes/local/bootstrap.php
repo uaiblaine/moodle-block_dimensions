@@ -37,8 +37,9 @@ namespace block_dimensions\local;
  * when the summary renderable exports isbs4), where local_dimensions uses a body class. A block
  * cannot add a body class: its content is built while the theme layout renders, and by then
  * moodle_page::add_body_class() throws, which is why this class has no mark_page(). The root class
- * is enough because the block renders nothing outside its own subtree (no core/modal, nothing
- * appended to document.body).
+ * is enough for the block, which renders nothing outside its own subtree (no core/modal, nothing
+ * appended to document.body). A plan card another plugin draws ({@see \block_dimensions\plan_cards})
+ * stands outside that root: what it needs is a rule of its own in styles.css, under HOST_CLASS.
  */
 class bootstrap {
     /** @var string Class added to the block's own root on sites running Bootstrap 4 (Moodle 4.5). */
