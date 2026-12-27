@@ -816,8 +816,11 @@ body[data-bs-theme="dark"],
 /* ============================================
    PLAN CARD - Horizontal Layout
    ============================================ */
+/* The image stands beside the text while the card has room for both, and above it where it has not. The two bases
+   decide by the card's own width, never the screen's: a block in a side column is narrow on a wide screen. Their sum
+   stays under the grid's 26rem track, so a card in a row of cards never stacks. */
 .block_dimensions .plan-card-horizontal {
-    flex-direction: row;
+    flex-flow: row wrap;
 }
 
 .block_dimensions .plan-card-horizontal .plan-card-link {
@@ -826,7 +829,7 @@ body[data-bs-theme="dark"],
 }
 
 .block_dimensions .plan-card-image-wrapper-horizontal {
-    flex: 0 0 180px;
+    flex: 1 0 180px;
     position: relative;
     overflow: hidden;
 }
@@ -840,7 +843,8 @@ body[data-bs-theme="dark"],
 }
 
 .block_dimensions .plan-card-body-horizontal {
-    flex: 1;
+    /* Beside the image the body takes what is left; under it the image, which grows too, takes its line. */
+    flex: 999 1 14rem;
     display: flex;
     flex-direction: column;
     min-width: 0;
@@ -984,12 +988,16 @@ body[data-bs-theme="dark"],
     z-index: 0;
 }
 
-/* Responsive — horizontal card stacks on mobile */
+/* Responsive — on a phone the horizontal card stacks whatever its width, the image a little lower */
 @media (max-width: 575.98px) {
 
     .block_dimensions .plan-card-horizontal,
     .block_dimensions .plan-card-horizontal .plan-card-link {
-        flex-direction: column;
+        flex-flow: column nowrap;
+    }
+
+    .block_dimensions .plan-card-body-horizontal {
+        flex: 1;
     }
 
     .block_dimensions .plan-card-image-wrapper-horizontal {

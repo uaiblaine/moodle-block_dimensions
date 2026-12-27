@@ -114,6 +114,7 @@ $string['planstatuswaitingreview'] = 'Waiting for review';
 $string['pluginname'] = 'Dimensions';
 $string['privacy:metadata'] = 'The Dimensions block stores user-selected favourite plans and competencies via the Favourites subsystem.';
 $string['privacy:metadata:favourites'] = 'Stores which plans and competencies the user has marked as favourites.';
+$string['privacy:metadata:preference:planstatus'] = 'The plan status (active, in review or completed) the user last chose, which the block opens on.';
 $string['removefromfavourites'] = 'Remove from favourites';
 $string['resultsfound'] = '{$a->plans} learning plans and {$a->competencies} competencies found.';
 $string['resultsnonefound'] = 'No results found.';

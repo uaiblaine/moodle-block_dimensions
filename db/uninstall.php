@@ -26,7 +26,8 @@
  * Remove data this plugin stored outside its own tables.
  *
  * Favourites live in the core 'favourite' table under this plugin's
- * component name, which core's uninstall_plugin() does not purge.
+ * component name, and the last plan status chosen in 'user_preferences';
+ * core's uninstall_plugin() purges neither.
  *
  * @return bool
  */
@@ -34,6 +35,7 @@ function xmldb_block_dimensions_uninstall() {
     global $DB;
 
     $DB->delete_records('favourite', ['component' => 'block_dimensions']);
+    $DB->delete_records('user_preferences', ['name' => 'block_dimensions_planstatus']);
 
     return true;
 }

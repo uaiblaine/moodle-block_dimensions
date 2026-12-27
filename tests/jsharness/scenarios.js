@@ -163,6 +163,9 @@ function key(k) {
     document.activeElement.dispatchEvent(new KeyboardEvent('keydown', {key: k, bubbles: true, cancelable: true}));
 }
 
+// What the preferences were asked to keep since a mark taken with __prefs.length.
+const saved = (mark) => __prefs.slice(mark).map((p) => p.name + '=' + p.value);
+
 function base(extra) {
     return Object.assign({
         planstatus: 'active', plancounts: {active: 2, review: 1, complete: 1}, hasactiveplans: true,
@@ -179,11 +182,14 @@ function check(name, pass, detail) {
     results.push({name: name, pass: !!pass, detail: detail});
 }
 
+// The counts of an answer that leaves a bucket chosen earlier with nothing: the block opens on Active.
+const noReview = {active: 2, review: 0, complete: 1};
+
 async function retryRebuildsTheBlock() {
     // No favourites at all: the first load fetches both groups in full.
-    const phase1 = () => base({plancards: [], competencycards: [], hasplancards: false, hascompetencies: false,
+    const phase1 = (extra) => base(Object.assign({plancards: [], competencycards: [], hasplancards: false, hascompetencies: false,
         totalplans: 2, totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true,
-        favouritesenabled: true});
+        favouritesenabled: true}, extra));
     const b = mount({favouritesenabled: true});
     b.respond(0, phase1());
     await settle();
@@ -202,7 +208,7 @@ async function retryRebuildsTheBlock() {
     check('retry: both lists are empty while the retry fetches', allIds(b.c, 'plan').length === 0 && allIds(b.c, 'competency').length === 0,
         [allIds(b.c, 'plan'), allIds(b.c, 'competency')]);
     check('retry: the retry asks for the favourites first', b.call(3) && b.call(3).args.favouritesonly === true, b.call(3) && b.call(3).args);
-    b.respond(3, phase1());
+    b.respond(3, phase1({plancounts: noReview}));
     await settle();
     check('retry: the retry then fetches the rest', b.ncalls() === 5, b.ncalls());
     if (b.ncalls() === 5) {
@@ -230,7 +236,7 @@ async function retryWithAllFavourites() {
     b.c.querySelector('.dims-error-retry').click();
     await settle();
     b.respond(2, base({plancards: [card(1, 'Alpha', {isfavourite: true})], competencycards: [card(11, 'C', {isfavourite: true})],
-        totalplans: 1, totalcompetencies: 1, favouritesenabled: true}));
+        totalplans: 1, totalcompetencies: 1, plancounts: noReview, favouritesenabled: true}));
     await settle();
     check('retry: a retry whose items are all favourites opens without the favourites filter', favChecked(b.c, 'plan') === 'false', favChecked(b.c, 'plan'));
 }
@@ -239,8 +245,8 @@ async function retryAfterASearchEvent() {
     // Plans have no favourite, competencies do: only the plans are fetched in full, and the
     // favourite competency of phase 1 must still render although a search event ran during the fetch.
     const b = mount({favouritesenabled: true});
-    const phase1 = () => base({plancards: [], competencycards: [card(11, 'Comp one', {isfavourite: true})], hasplancards: false,
-        totalplans: 2, totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true});
+    const phase1 = (extra) => base(Object.assign({plancards: [], competencycards: [card(11, 'Comp one', {isfavourite: true})], hasplancards: false,
+        totalplans: 2, totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true}, extra));
     b.respond(0, phase1());
     await settle();
     b.respond(1, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], totalplans: 2, favouritesenabled: true}));
@@ -252,7 +258,7 @@ async function retryAfterASearchEvent() {
     b.c.querySelector('.dims-error-retry').click();
     typeSearch(b.c, '');
     await sleep(200);
-    b.respond(3, phase1());
+    b.respond(3, phase1({plancounts: noReview}));
     await settle();
     check('retry: only the plans have no favourite, so only the plan group is fetched', b.ncalls() === 5 && b.call(4).args.loadgroup === 'plan', b.call(4) && b.call(4).args);
     if (b.ncalls() === 5) {
@@ -283,7 +289,7 @@ async function retryDropsAStaleBucket() {
     check('retry: a bucket response of the replaced session is dropped', allIds(b.c, 'plan').length === 0 && !busy(b.c), [allIds(b.c, 'plan'), busy(b.c)]);
     b.respond(3, base({plancards: [card(1, 'Alpha', {isfavourite: true}), card(2, 'Beta')],
         competencycards: [card(11, 'C', {isfavourite: true}), card(12, 'D')], totalplans: 2, totalcompetencies: 2,
-        favouritesenabled: true}));
+        plancounts: noReview, favouritesenabled: true}));
     await settle();
     check('retry: the new session shows its own plans', JSON.stringify(ids(b.c, 'plan')) === '[1,2]', ids(b.c, 'plan'));
     check('retry: the new session opens on Active', checked(b.c) === 'active', checked(b.c));
@@ -1075,7 +1081,7 @@ async function sharedMetadata() {
         [!!pill(r.c, 'active'), errorShown(r.c)]);
     r.c.querySelector('.dims-error-retry').click(); // Call 2.
     await settle();
-    r.respond(2, base({planstatus: 'review', plancounts: counts, hasactiveplans: true,
+    r.respond(2, base({planstatus: 'review', plancounts: {active: 0, review: 1, complete: 0}, hasactiveplans: true,
         plancards: [card(21, 'Rev')], competencycards: [], hascompetencies: false, totalplans: 1}));
     await settle();
     check('shared metadata: a first response turning hasactiveplans on draws the Active pill', !!pill(r.c, 'active')
@@ -2199,6 +2205,189 @@ async function sectionLines() {
         [chipWords(t.c, 'competency'), ids(t.c, 'competency'), badge().hidden]);
 }
 
+async function rememberedBucket() {
+    const first = (extra) => base(Object.assign({plancounts: threeBuckets, plancards: [card(1, 'Alpha'), card(2, 'Beta')],
+        competencycards: [card(11, 'Comp one'), card(12, 'Comp two')], totalplans: 2, totalcompetencies: 2}, extra));
+    const done = (extra) => base(Object.assign({planstatus: 'complete', plancounts: threeBuckets, plancards: [card(41, 'Done')],
+        totalplans: 1}, extra));
+    // Every plan card the list ever held, however briefly.
+    const watch = (c) => {
+        const seen = [];
+        new MutationObserver((changes) => changes.forEach((change) => change.addedNodes.forEach((node) => {
+            if (node.dataset && node.dataset.cardId) {
+                seen.push(+node.dataset.cardId);
+            }
+        }))).observe(c.querySelector('[data-cards-type="plan"]'), {childList: true});
+        return seen;
+    };
+
+    let mark = __prefs.length;
+    const b = mount({openstatus: 'complete'});
+    const seen = watch(b.c);
+    b.respond(0, first());
+    await settle();
+    check('remembered bucket: it is fetched once the first dataset lands', b.ncalls() === 2 && b.call(1).args.planstatus === 'complete'
+        && b.call(1).args.loadgroup === 'plan' && busy(b.c) === 'complete' && skel(b.c) === 1,
+        [b.ncalls(), b.ncalls() === 2 && b.call(1).args, busy(b.c), skel(b.c)]);
+    check('remembered bucket: the competency cards show meanwhile', JSON.stringify(ids(b.c, 'competency')) === '[11,12]', ids(b.c, 'competency'));
+    if (b.ncalls() === 2) {
+        b.respond(1, done());
+        await settle();
+    }
+    check('remembered bucket: its cards show, and no active card was ever drawn', JSON.stringify(ids(b.c, 'plan')) === '[41]'
+        && JSON.stringify(seen) === '[41]' && checked(b.c) === 'complete', [ids(b.c, 'plan'), seen, checked(b.c)]);
+    check('remembered bucket: opening it saves nothing', saved(mark).length === 0, saved(mark));
+    pill(b.c, 'active').click();
+    await settle();
+    check('remembered bucket: control: Active, pressed, draws the cards of the first dataset with no request',
+        JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && JSON.stringify(seen) === '[41,1,2]' && b.ncalls() === 2,
+        [ids(b.c, 'plan'), seen, b.ncalls()]);
+
+    // Favourites first, with no favourite: both lists are fetched whole beside the bucket.
+    const f = mount({openstatus: 'complete', favouritesenabled: true});
+    f.respond(0, first({plancards: [], competencycards: [], hasplancards: false, hascompetencies: false, hasnonfavouriteplans: true,
+        hasnonfavouritecompetencies: true, favouritesenabled: true}));
+    await settle();
+    check('remembered bucket: the rest of both lists is fetched beside it', f.ncalls() === 3 && f.call(1).args.loadgroup === ''
+        && f.call(1).args.planstatus === 'active' && f.call(2).args.planstatus === 'complete', f.ncalls());
+    if (f.ncalls() === 3) {
+        f.respond(2, done({favouritesenabled: true}));
+        await settle();
+        f.respond(1, first({favouritesenabled: true}));
+        await settle();
+    }
+    check('remembered bucket: the active plans landing later leave it on screen, and the competency cards show',
+        JSON.stringify(ids(f.c, 'plan')) === '[41]' && JSON.stringify(ids(f.c, 'competency')) === '[11,12]' && !loading(f.c),
+        [ids(f.c, 'plan'), ids(f.c, 'competency'), loading(f.c)]);
+
+    // It counts no plan any more.
+    const z = mount({openstatus: 'complete'});
+    z.respond(0, first({plancounts: {active: 2, review: 1, complete: 0}}));
+    await settle();
+    check('remembered bucket: one that counts no plan is ignored', z.ncalls() === 1 && checked(z.c) === 'active'
+        && JSON.stringify(ids(z.c, 'plan')) === '[1,2]', [z.ncalls(), checked(z.c), ids(z.c, 'plan')]);
+
+    // Its fetch fails.
+    const e = mount({openstatus: 'complete'});
+    e.respond(0, first());
+    await settle();
+    e.fail(1);
+    await settle();
+    check('remembered bucket: one that cannot be fetched leaves Active, with the error', checked(e.c) === 'active' && errorShown(e.c)
+        && JSON.stringify(ids(e.c, 'plan')) === '[1,2]', [checked(e.c), errorShown(e.c), ids(e.c, 'plan')]);
+
+    // A bucket pressed on this page is the one a retry opens on.
+    mark = __prefs.length;
+    const r = mount({favouritesenabled: true});
+    r.respond(0, bothFavouritesOnly());
+    await settle();
+    pill(r.c, 'review').click(); // Call 1.
+    await settle();
+    r.respond(1, reviewBucket(true));
+    await settle();
+    showAll(r.c, 'competency'); // Call 2.
+    await settle();
+    r.fail(2);
+    await settle();
+    r.c.querySelector('.dims-error-retry').click(); // Call 3.
+    await settle();
+    r.respond(3, bothFavouritesOnly());
+    await settle();
+    check('remembered bucket: a retry opens on the bucket pressed before it, saved once', r.ncalls() === 5
+        && r.call(4).args.planstatus === 'review' && checked(r.c) === 'review' && saved(mark).length === 1,
+        [r.ncalls(), checked(r.c), saved(mark)]);
+}
+
+async function statusPreference() {
+    const mark = __prefs.length;
+    const b = mount();
+    b.respond(0, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2}));
+    await settle();
+    pill(b.c, 'active').click();
+    await settle();
+    check('status preference: a press on the bucket on screen saves and fetches nothing', saved(mark).length === 0 && b.ncalls() === 1,
+        [saved(mark), b.ncalls()]);
+    pill(b.c, 'review').click(); // Call 1.
+    await settle();
+    check('status preference: a bucket pressed is saved once', JSON.stringify(saved(mark)) === '["block_dimensions_planstatus=review"]',
+        saved(mark));
+    pill(b.c, 'complete').click();
+    await settle();
+    check('status preference: a bucket pressed while another loads is neither saved nor fetched', saved(mark).length === 1
+        && b.ncalls() === 2 && busy(b.c) === 'review', [saved(mark), b.ncalls(), busy(b.c)]);
+    b.respond(1, base({planstatus: 'review', plancards: [card(21, 'Rev')], totalplans: 1}));
+    await settle();
+    check('status preference: the bucket that was loading lands', checked(b.c) === 'review' && JSON.stringify(ids(b.c, 'plan')) === '[21]',
+        [checked(b.c), ids(b.c, 'plan')]);
+    pill(b.c, 'complete').click(); // Call 2.
+    await settle();
+    check('status preference: control: pressed again once landed, it is saved and fetched', saved(mark)[1] === 'block_dimensions_planstatus=complete'
+        && saved(mark).length === 2 && b.ncalls() === 3, [saved(mark), b.ncalls()]);
+
+    // The same choice made among the search's suggestions, where the buckets come first.
+    const at = __prefs.length;
+    const s = mount();
+    s.respond(0, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2}));
+    await settle();
+    const field = s.c.querySelector('.dims-line-input[data-search-type="plan"]');
+    field.focus();
+    field.click();
+    await settle();
+    ['ArrowDown', 'Enter'].forEach((name) => field.dispatchEvent(new KeyboardEvent('keydown', {key: name, bubbles: true, cancelable: true})));
+    await settle();
+    check('status preference: a bucket chosen among the suggestions is saved once', s.ncalls() === 2
+        && s.call(1).args.planstatus === 'review' && JSON.stringify(saved(at)) === '["block_dimensions_planstatus=review"]',
+        [s.ncalls(), saved(at)]);
+
+    // A preference refused.
+    const lost = [];
+    const note = (event) => { lost.push(String(event.reason)); event.preventDefault(); };
+    window.addEventListener('unhandledrejection', note);
+    __prefsFail = true;
+    const f = mount();
+    f.respond(0, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2}));
+    await settle();
+    pill(f.c, 'review').click(); // Call 1.
+    await settle();
+    f.respond(1, base({planstatus: 'review', plancards: [card(21, 'Rev')], totalplans: 1}));
+    await settle();
+    await sleep(50);
+    __prefsFail = false;
+    check('status preference: one that cannot be kept still opens the bucket, quietly', checked(f.c) === 'review' && !errorShown(f.c)
+        && JSON.stringify(ids(f.c, 'plan')) === '[21]' && lost.length === 0, [checked(f.c), errorShown(f.c), ids(f.c, 'plan'), lost]);
+    window.removeEventListener('unhandledrejection', note);
+}
+
+// A star released shows released at once, not when the cards it asked for land, and stays so when they never do.
+async function releasedStar() {
+    const b = mount({favouritesenabled: true});
+    b.respond(0, bothFavouritesOnly());
+    await settle();
+    check('released star: precondition: both sections open under their star', favChecked(b.c, 'plan') === 'true'
+        && favChecked(b.c, 'competency') === 'true', [favChecked(b.c, 'plan'), favChecked(b.c, 'competency')]);
+    showAll(b.c, 'plan'); // Call 1.
+    await settle();
+    check('released star: it reads released while the rest is fetched', b.ncalls() === 2 && favChecked(b.c, 'plan') === 'false',
+        [b.ncalls(), favChecked(b.c, 'plan')]);
+    check('released star: control: the other section keeps its star', favChecked(b.c, 'competency') === 'true', favChecked(b.c, 'competency'));
+    b.respond(1, base({plancards: [card(1, 'Alpha', {isfavourite: true}), card(2, 'Beta')], totalplans: 2, favouritesenabled: true}));
+    await settle();
+    check('released star: control: the cards follow', JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && favChecked(b.c, 'plan') === 'false',
+        [ids(b.c, 'plan'), favChecked(b.c, 'plan')]);
+
+    // A search over a list the favourites cut short releases the star too; its fetch fails.
+    const f = mount({favouritesenabled: true});
+    f.respond(0, bothFavouritesOnly());
+    await settle();
+    typeSearchIn(f.c, 'plan', 'alp'); // Call 1.
+    await sleep(150);
+    await settle();
+    f.fail(1);
+    await settle();
+    check('released star: a failed fetch leaves no star drawn as pressed', f.ncalls() === 2 && errorShown(f.c)
+        && favChecked(f.c, 'plan') === 'false', [f.ncalls(), errorShown(f.c), favChecked(f.c, 'plan')]);
+}
+
 // In run order. Scenarios share the page, so each mounts its own blocks and settles what it started.
 const SCENARIOS = [
     basics,
@@ -2242,6 +2431,9 @@ const SCENARIOS = [
     chipFocus,
     searchEnter,
     sectionLines,
+    rememberedBucket,
+    statusPreference,
+    releasedStar,
 ];
 
 // The family of a check: its name up to the first ': '.
