@@ -682,7 +682,7 @@ include*, not file location — `db/*.php` is not a blanket rule:
   *called*, so the guard is flagged as unneeded. This bit us for real:
   `db/uninstall.php` (single `function xmldb_block_dimensions_uninstall() {
   … }`, nothing else) failed CI with this exact warning after the guard was
-  added by habit. `db/install.php`/`db/upgrade.php` (if added later) follow
+  added by habit. `db/upgrade.php` (and `db/install.php`, if added later) follows
   the same rule — check the sibling `local_dimensions/db/uninstall.php` and
   core's `mod/subsection/db/uninstall.php` for the canonical shape (docblock,
   then the function, no guard). Pure namespaced single-class files
