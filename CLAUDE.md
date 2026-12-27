@@ -17,7 +17,8 @@ tags, colours, trail data) comes from that plugin's MUC caches
 (`competency_metadata_cache`, `template_metadata_cache`, `plan_trail_cache`).
 It defines **no database tables of its own** (`db/` has no `install.xml`); the
 only persistent data it produces is **favourites in the core `favourite`
-table** under component `block_dimensions`. Depends on `tool_lp` (core) and
+table** under component `block_dimensions` and one user preference,
+`block_dimensions_planstatus`. Depends on `tool_lp` (core) and
 `local_dimensions` (`version.php` `$plugin->dependencies`).
 
 **One branch per Moodle version** (since v*-r1, 2026-10-15), each `$plugin->supported = [N, N]`
@@ -135,10 +136,10 @@ missing, so an `amd/src` edit reaches the page only after
 silently tests the old build.
 
 **Run `tests/jsharness/run.sh --mutants` before committing any `amd/src` change.**
-It is a headless-Chromium suite over the real modules (317 checks: web service
+It is a headless-Chromium suite over the real modules (338 checks: web service
 calls stay pending until a scenario settles them, so it reaches orderings Behat
 cannot - a failed switch under a typed search, a retry over a late response),
-and the mutant mode re-breaks every fix it pins (117 mutants) and fails if any
+and the mutant mode re-breaks every fix it pins (130 mutants) and fails if any
 survives or no longer applies. A `NOT APPLIED` line means a guarded pattern moved
 and its mutant must be ported in `tests/jsharness/mutants.py`. It reads `amd/src`
 directly so it needs no grunt run and says nothing about a stale `amd/build`;
@@ -250,6 +251,9 @@ docs/proposals/              To-be designs and the decisions behind them, one
     The first request always asks for the opening bucket, and `loadData()` then switches (`openstatus`): the competency
     cards are built from the active plans alone, so opening on another bucket from the server would lose them.
   - A press that starts a fetch redraws the bars itself (`showAllItems()`), or it would look ignored until the response.
+  - **What the first request left out is asked for again wherever nothing on screen offers it** (`leftOut()`): a load that
+    failed leaves neither a pressed star nor a ghost card, so going to a bucket is the way on. Until it lands, a section that
+    is known to miss every card says neither "none" nor zero (`missesEveryCard()`).
   - At the narrow step the panel is a sheet drawn under `body`: a feature finds it by the id its button controls, not
     inside the block.
 

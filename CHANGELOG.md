@@ -21,6 +21,16 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **A plans section that failed to load can be reached again** (2026100522). A learner with no favourite, on a block that
+  reopened on *Completed* or *In review*, found *Active* empty when the rest of the cards had failed to load, with nothing on
+  the page to ask for them. Going back to *Active* now asks for what is missing.
+- **When the rest of the cards fails to load, the ones that had arrived are shown** (2026100522), and a section none of whose
+  cards arrived no longer says that it has none, nor counts zero. The error goes once a later request brings what the
+  screen is missing, and the keyboard focus stays in the block.
+- **A star pressed just before a change of plan status keeps its new state** (2026100522). Back on *Active* the plan was
+  drawn with the star it had, and the next press undid what the reader had asked for.
+- **A failed read of the images or contexts of several plan cards costs no card** (2026100522): each card reads its own
+  again. It failed the whole block.
 - **The open search of a filter bar no longer closes under who comes back to it** (2026100520): a press elsewhere folds it a
   moment later, and the fold ran although the reader was already in the field again.
 - **The line of a plan card's trail no longer crosses the check of a completed step** (2026100519), on both card

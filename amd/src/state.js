@@ -79,6 +79,8 @@ define([], function() {
             // Group loads in flight: the first request and every fetch of the rest of a card type.
             // The loading line is shown while this or statusLoading says something is on its way.
             groupLoads: 0,
+            // Whether the error on screen is that of a load of the rest, which a later one can make good.
+            restFailed: false,
             // The fetch of the rest of each card type while it is on its way, as its promise, or null.
             // One request can fetch both types. A type on its way is never asked for again; see
             // loadGroupDataset() in filters.js.
