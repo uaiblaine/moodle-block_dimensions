@@ -1497,6 +1497,11 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
                 if (state.restFailed && !leftOut(state).plans && !leftOut(state).competencies) {
                     // What an earlier load could not bring is here now, and so its error is no longer true.
                     state.restFailed = false;
+                    if (document.activeElement && document.activeElement.closest('.dims-error-message')
+                            && container.contains(document.activeElement)) {
+                        // The reader was on Retry, which goes with the error (WCAG 2.4.3).
+                        focusBlock(container);
+                    }
                     clearError(container);
                 }
                 // A follow-up load counts in before this one counts out, so the loading line stays up.

@@ -1308,4 +1308,13 @@ MUTANTS = [
             "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
         ),
     ),
+    mutant(
+        'answered-error-takes-the-focus', 'filters.js', ['rest nobody offers'],
+        'The error goes by itself and takes the focus of a reader on Retry with it.',
+        lines(
+            "                        // The reader was on Retry, which goes with the error (WCAG 2.4.3).",
+            "                        focusBlock(container);",
+        ),
+        '',
+    ),
 ]
