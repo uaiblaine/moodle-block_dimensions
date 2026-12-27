@@ -137,6 +137,8 @@ final class summary_test extends advanced_testcase {
             $line = $lines->item(0);
             $this->assertSame($type, $line->getAttribute('data-section-empty'));
             $this->assertStringContainsString('display:none', $line->getAttribute('style'));
+            // The next section's title follows it with no margin of its own.
+            $this->assertContains('mb-4', explode(' ', $line->getAttribute('class')));
             $this->assertStringContainsString(get_string('resultsnonefound', 'block_dimensions'), $line->textContent);
             $buttons = $xpath->query('.//button[@data-empty-clear="' . $type . '"]', $line);
             $this->assertCount(1, $buttons, $type);
