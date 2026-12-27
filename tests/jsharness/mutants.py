@@ -401,7 +401,7 @@ MUTANTS = [
         'failed-switch-drops-the-filters', 'filters.js', ['failed switch keeps filters'],
         'A failed switch returns to the bucket left without the filters it had.',
         lines(
-            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;",
             "            /* eslint-disable camelcase */",
             "            state.activeFilters.plan_tag1 = filters.tag1;",
             "            state.activeFilters.plan_tag2 = filters.tag2;",
@@ -413,7 +413,7 @@ MUTANTS = [
         'failed-switch-drops-the-favourites-filter', 'filters.js', ['failed switch keeps filters'],
         'A failed switch restores the tag filters of the bucket left but not its favourites filter.',
         lines(
-            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;",
         ),
         '',
     ),
@@ -519,10 +519,10 @@ MUTANTS = [
         'any-search-fetches-the-active-plans', 'filters.js', ['back on active under a search'],
         'Back on Active under a search, the plans are fetched even when the list is already whole.',
         lines(
-            "        const plans = unoffered('plan') && state.hasnonfavouriteplans",
+            "            plans: unoffered('plan') && state.hasnonfavouriteplans",
         ),
         lines(
-            "        const plans = unoffered('plan')",
+            "            plans: unoffered('plan')",
         ),
     ),
 
@@ -576,30 +576,30 @@ MUTANTS = [
         'failed-switch-restores-a-disabled-favourites-filter', 'filters.js', ['favourites disabled'],
         'A failed switch restores the favourites filter a response disabled during it.',
         lines(
-            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;",
         ),
         lines(
-            "            state.favouriteFilterActive.plan = filters.favourite;",
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouriteCountPlan > 0;",
         ),
     ),
     mutant(
         'back-on-active-leaves-the-rest-unfetched', 'filters.js', ['favourites disabled'],
         'With favourites disabled, the plans they left out are not fetched while another bucket is on screen.',
         lines(
-            "            && (state.planStatus === 'active' || !state.favouritesEnabled);",
+            "                && (state.planStatus === 'active' || !state.favouritesEnabled),",
         ),
         lines(
-            "            && state.planStatus === 'active';",
+            "                && state.planStatus === 'active',",
         ),
     ),
     mutant(
         'failed-switch-leaves-the-rest-unfetched', 'filters.js', ['failed switch under a search', 'back on active under a search', 'rest nobody offers'],
         'What is missing is fetched only once favourites are disabled.',
         lines(
-            "        if (!plans && !competencies) {",
+            "        if (!missing.plans && !missing.competencies) {",
         ),
         lines(
-            "        if (state.favouritesEnabled || (!plans && !competencies)) {",
+            "        if (state.favouritesEnabled || (!missing.plans && !missing.competencies)) {",
         ),
     ),
     mutant(
@@ -1239,24 +1239,13 @@ MUTANTS = [
         ),
     ),
     mutant(
-        'failed-load-leaves-the-star', 'filters.js', ['released star'],
-        'A failed fetch leaves the star drawn as pressed over a section it no longer filters.',
-        lines(
-            "                settleFocusRequest(container, state);",
-            "                syncControls(container, state);",
-        ),
-        lines(
-            "                settleFocusRequest(container, state);",
-        ),
-    ),
-    mutant(
         'plans-fetched-under-another-bucket', 'filters.js', ['rest nobody offers'],
         'The active plans are fetched while another bucket is on screen, where they are not missed.',
         lines(
-            "            && (state.planStatus === 'active' || !state.favouritesEnabled);",
+            "                && (state.planStatus === 'active' || !state.favouritesEnabled),",
         ),
         lines(
-            "            && true;",
+            "                && true,",
         ),
     ),
     mutant(
@@ -1277,6 +1266,46 @@ MUTANTS = [
         ),
         lines(
             "            const kept = itemtype === 'plan' ? state.rawDataset.plancards : state.rawDataset.competencycards;",
+        ),
+    ),
+    mutant(
+        'failed-rest-claims-emptiness', 'filters.js', ['failed rest'],
+        'A list known to miss every card is said to be empty after its load failed.',
+        lines(
+            "        if (misses && cardsOf(state.rawDataset, type).length === 0) {",
+        ),
+        lines(
+            "        if (false) {",
+        ),
+    ),
+    mutant(
+        'answered-error-stays', 'filters.js', ['rest nobody offers'],
+        'The error of a failed load stays over the cards a later one brought.',
+        lines(
+            "                if (state.restFailed && !leftOut(state).plans && !leftOut(state).competencies) {",
+        ),
+        lines(
+            "                if (false) {",
+        ),
+    ),
+    mutant(
+        'bucket-error-taken-away', 'filters.js', ['kept star'],
+        'The error of a failed bucket goes when the load of the rest lands.',
+        lines(
+            "                if (state.restFailed && !leftOut(state).plans && !leftOut(state).competencies) {",
+        ),
+        lines(
+            "                if (!leftOut(state).plans && !leftOut(state).competencies) {",
+        ),
+    ),
+    mutant(
+        'failed-switch-back-under-no-star', 'filters.js', ['kept star'],
+        'Active comes back under a favourites filter with no star to leave it by.',
+        lines(
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;",
+        ),
+        lines(
+            "            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;",
         ),
     ),
 ]
