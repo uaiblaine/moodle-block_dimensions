@@ -178,7 +178,8 @@ branch for the site's Moodle, then
 `php admin/cli/cfg.php --component=block_dimensions --name=version --set=<N>` and the same for
 `local_dimensions`, then `php admin/cli/upgrade.php`, where `<N>` is `2024100699` on Moodle 4.5,
 `2025100599` on 5.1, `2026041999` on 5.2 and `2026100499` on 5.3. Without the version reset Moodle
-refuses the new files as a downgrade. The block has no upgrade steps.
+refuses the new files as a downgrade. On 5.3 the upgrade removes the settings that chose how each
+tag filter is drawn, which the block no longer reads. It changes nothing else.
 
 The block works without configuration: add the "Dimensions" block to the Dashboard (or any page
 that accepts blocks) and it renders cards from the user's learning plans. It shows only for a
