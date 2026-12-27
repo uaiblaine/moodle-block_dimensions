@@ -97,3 +97,18 @@ Feature: Each section of the block filters its cards from a line of its own
     Then I should see "Field safety" in the ".block_dimensions [data-cards-type=plan]" "css_element"
     And the "aria-pressed" attribute of ".block_dimensions [data-fav-star=plan]" "css_element" should contain "false"
     And I should see "Safe lifting" in the ".block_dimensions [data-cards-type=competency]" "css_element"
+
+  # The plan status chosen last is kept for the reader's next visit.
+  Scenario: The block reopens on the plan status chosen last
+    Given the following "core_competency > plans" exist:
+      | name           | user     | status   | competencies |
+      | Induction 2025 | student1 | complete | comp1        |
+    And I log in as "student1"
+    And I should see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
+    When I click on ".block_dimensions [data-status-filter=complete]" "css_element"
+    And I should see "Induction 2025" in the ".block_dimensions [data-cards-type=plan]" "css_element"
+    And I reload the page
+    Then I should see "Induction 2025" in the ".block_dimensions [data-cards-type=plan]" "css_element"
+    And I should not see "Teaching practice" in the ".block_dimensions [data-cards-type=plan]" "css_element"
+    # The competency cards belong to the active plans and stay.
+    And I should see "Safe lifting" in the ".block_dimensions [data-cards-type=competency]" "css_element"

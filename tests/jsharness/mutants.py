@@ -1157,4 +1157,108 @@ MUTANTS = [
             "                    if (e.ctrlKey && e.metaKey && e.shiftKey && e.altKey) {",
         ),
     ),
+
+    # The plan status kept for the next visit, and the star released.
+    mutant(
+        'remembered-bucket-not-opened', 'filters.js', ['remembered bucket'],
+        'The block opens on Active whatever the reader chose last.',
+        lines(
+            "                if (state.planCounts[options.openstatus] > 0) {",
+            "                    pickStatus(container, state, options, options.openstatus);",
+            "                }",
+        ),
+        '',
+    ),
+    mutant(
+        'remembered-bucket-opened-late', 'filters.js', ['remembered bucket'],
+        'The active cards are drawn before the remembered bucket takes over.',
+        lines(
+            "                    pickStatus(container, state, options, options.openstatus);",
+        ),
+        lines(
+            "                    setTimeout(() => pickStatus(container, state, options, options.openstatus), 10);",
+        ),
+    ),
+    mutant(
+        'remembered-bucket-opened-empty', 'filters.js', ['remembered bucket'],
+        'The block opens on a remembered bucket that holds no plan.',
+        lines(
+            "                if (state.planCounts[options.openstatus] > 0) {",
+        ),
+        lines(
+            "                if (options.openstatus) {",
+        ),
+    ),
+    mutant(
+        'remembered-bucket-saved-again', 'filters.js', ['remembered bucket'],
+        'Opening on the remembered bucket saves it as if it had been pressed.',
+        lines(
+            "                    pickStatus(container, state, options, options.openstatus);",
+        ),
+        lines(
+            "                    chooseStatus(container, state, options, options.openstatus);",
+        ),
+    ),
+    mutant(
+        'retry-forgets-the-bucket-pressed', 'filters.js', ['remembered bucket'],
+        'A retry opens on the bucket the page was served with, not on the one pressed since.',
+        lines("        options.openstatus = bucket;"),
+        '',
+    ),
+    mutant(
+        'bucket-pressed-not-saved', 'filters.js', ['status preference'],
+        'The bucket chosen is not remembered.',
+        lines("        UserRepository.setUserPreference('block_dimensions_planstatus', bucket).catch(() => null);"),
+        '',
+    ),
+    mutant(
+        'refused-preference-unhandled', 'filters.js', ['status preference'],
+        'A preference that cannot be kept raises an unhandled rejection.',
+        lines("        UserRepository.setUserPreference('block_dimensions_planstatus', bucket).catch(() => null);"),
+        lines("        UserRepository.setUserPreference('block_dimensions_planstatus', bucket);"),
+    ),
+    mutant(
+        'ignored-press-saved', 'filters.js', ['status preference'],
+        'A bucket pressed while another loads is saved although it is never opened.',
+        lines("        if (!bucket || bucket === state.planStatus || state.statusLoading) {"),
+        lines("        if (!bucket || bucket === state.planStatus) {"),
+    ),
+    mutant(
+        'bucket-on-screen-saved', 'filters.js', ['status preference'],
+        'A press on the bucket on screen saves it again.',
+        lines("        if (!bucket || bucket === state.planStatus || state.statusLoading) {"),
+        lines("        if (state.statusLoading) {"),
+    ),
+    mutant(
+        'suggested-bucket-not-saved', 'filters.js', ['status preference'],
+        'A bucket chosen among the suggestions is not remembered.',
+        lines(
+            "                                apply: () => chooseStatus(container, state, options, pill.dataset.statusFilter)",
+        ),
+        lines(
+            "                                apply: () => pickStatus(container, state, options, pill.dataset.statusFilter)",
+        ),
+    ),
+    mutant(
+        'released-star-drawn-pressed', 'filters.js', ['released star'],
+        'A star released stays drawn as pressed until the cards it asked for land.',
+        lines(
+            "        // The press shows at once; the cards follow with the response.",
+            "        syncControls(container, state);",
+        ),
+        lines(
+            "        // The press shows at once; the cards follow with the response.",
+        ),
+    ),
+    mutant(
+        'failed-load-leaves-the-star', 'filters.js', ['released star'],
+        'A failed fetch leaves the star drawn as pressed over a section it no longer filters.',
+        lines(
+            "                settleFocusRequest(container, state);",
+            "                syncControls(container, state);",
+        ),
+        lines(
+            "                settleFocusRequest(container, state);",
+        ),
+    ),
 ]

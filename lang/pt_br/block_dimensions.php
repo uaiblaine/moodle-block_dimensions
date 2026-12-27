@@ -114,6 +114,7 @@ $string['planstatuswaitingreview'] = 'Aguardando revisão';
 $string['pluginname'] = 'Dimensões';
 $string['privacy:metadata'] = 'O bloco de Dimensões armazena os planos e competências marcados como favoritos pelo usuário através do subsistema de Favoritos.';
 $string['privacy:metadata:favourites'] = 'Armazena quais planos e competências o usuário marcou como favoritos.';
+$string['privacy:metadata:preference:planstatus'] = 'A situação dos planos (ativos, em revisão ou concluídos) que o usuário escolheu por último, na qual o bloco abre.';
 $string['removefromfavourites'] = 'Remover dos favoritos';
 $string['resultsfound'] = '{$a->plans} planos de aprendizagem e {$a->competencies} competências encontrados.';
 $string['resultsnonefound'] = 'Nenhum resultado encontrado.';
