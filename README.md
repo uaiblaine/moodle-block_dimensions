@@ -149,9 +149,9 @@ requiring `local_dimensions` from its branch for the same version:
 
 | Branch | Moodle | Version | Release | Requires `local_dimensions` |
 |---|---|---|---|---|
-| `MOODLE_405_STABLE` | 4.5 LTS | 2024100705 | v4.5.0.2 | 2024100724 |
-| `MOODLE_501_STABLE` | 5.1 | 2025100605 | v5.1.0.2 | 2025100624 |
-| `MOODLE_502_STABLE` | 5.2 | 2026042005 | v5.2.0.2 | 2026042024 |
+| `MOODLE_405_STABLE` | 4.5 LTS | 2024100706 | v4.5.0.2 | 2024100724 |
+| `MOODLE_501_STABLE` | 5.1 | 2025100606 | v5.1.0.2 | 2025100624 |
+| `MOODLE_502_STABLE` | 5.2 | 2026042006 | v5.2.0.2 | 2026042024 |
 | `main` (= `MOODLE_503_STABLE`) | 5.3 | 2026100504 | v5.3-r1 | 2026100500 |
 
 The 5.3 line (`main`) takes new work first and has a filter bar of its own, which needs Moodle 5.3; the
