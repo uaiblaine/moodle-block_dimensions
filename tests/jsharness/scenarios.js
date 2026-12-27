@@ -1723,6 +1723,46 @@ async function favouriteFocus() {
     check('favourite focus: to the same star once the whole list is drawn', document.activeElement === starOf(l.c, 1), focused());
 }
 
+async function ghostCount() {
+    // The ghost card counts what it brings: the cards that are not favourites, a star released a moment ago included.
+    const countOf = (m, type) => {
+        const ghost = m.c.querySelector('.dims-ghost-card[data-ghost-type="' + type + '"]');
+        return ghost ? Number((/\((\d+)\)/.exec(ghost.textContent) || [])[1]) : null;
+    };
+    for (const type of ['plan', 'competency']) {
+        const list = [1, 2, 3].map((id) => whole(id, 'Card ' + id, {isfavourite: true}));
+        const b = mount({favouritesenabled: true});
+        b.respond(0, favourites(type === 'plan'
+            ? {plancards: list, totalplans: 6, hasnonfavouriteplans: true}
+            : {plancards: [], totalplans: 0, competencycards: list, totalcompetencies: 6, hasnonfavouritecompetencies: true}));
+        await settle();
+        check('ghost count: precondition: three of six are favourites (' + type + ')', countOf(b, type) === 3
+            && JSON.stringify(ids(b.c, type)) === '[1,2,3]', [countOf(b, type), ids(b.c, type)]);
+        const starIn = (id) => b.c.querySelector('[data-cards-type="' + type + '"] .dims-fav-btn[data-fav-id="' + id + '"]');
+        starIn(2).click();
+        await settle();
+        // The reader moves on to the ghost card before the answer.
+        const ghostButton = () => b.c.querySelector('.dims-ghost-card[data-ghost-type="' + type + '"] button');
+        ghostButton().focus();
+        answers(b, 1, false);
+        await settle();
+        check('ghost count: a released star is one more to bring (' + type + ')', countOf(b, type) === 4
+            && JSON.stringify(ids(b.c, type)) === '[1,3]', [countOf(b, type), ids(b.c, type)]);
+        check('ghost count: the ghost card drawn again keeps the focus (' + type + ')', document.activeElement === ghostButton()
+            && !!ghostButton(), focused());
+    }
+    // A failed press changes nothing.
+    const f = mount({favouritesenabled: true});
+    f.respond(0, favourites({plancards: [1, 2, 3].map((id) => whole(id, 'Card ' + id, {isfavourite: true})), totalplans: 6,
+        hasnonfavouriteplans: true}));
+    await settle();
+    starOf(f.c, 2).click();
+    await settle();
+    f.fail(1);
+    await settle();
+    check('ghost count: control: a failed press leaves the count', countOf(f, 'plan') === 3, countOf(f, 'plan'));
+}
+
 async function ghostFocus() {
     const first = () => favourites({plancards: [whole(2, 'Beta', {isfavourite: true})], hasnonfavouriteplans: true});
     const all = () => favourites({plancards: [whole(2, 'Beta', {isfavourite: true}), whole(1, 'Alpha'), whole(3, 'Gamma')]});
@@ -1889,6 +1929,112 @@ const toolbarOf = (c, type) => c.querySelector('[data-region="dims-line-toolbar"
 const chipWords = (c, type) => Array.from(toolbarOf(c, type).querySelectorAll('.dims-line-chip'))
     .map((chip) => chip.lastChild.previousSibling.textContent);
 
+async function pressFold() {
+    // Too narrow for its controls, the line grows its search over them; folding it moves the page below.
+    const open = async () => {
+        const m = mount();
+        const bar = toolbarOf(m.c, 'plan').querySelector('[data-region="dims-line"]');
+        bar.style.cssText = 'display:flex;width:40px';
+        bar.querySelector('[data-region="dims-line-search"]').style.cssText = 'flex:none;width:300px';
+        m.respond(0, fullActive());
+        await settle();
+        m.field = m.c.querySelector('.dims-line-input[data-search-type="plan"]');
+        m.opener = bar.querySelector('[data-action="dims-search-open"]');
+        m.up = () => bar.classList.contains('dims-line--searching');
+        m.out = m.c.querySelector('[data-cards-type="plan"] li');
+        m.opener.click();
+        await settle();
+        return m;
+    };
+    const send = (target, type, init) => target.dispatchEvent(
+        new PointerEvent(type, Object.assign({bubbles: true, cancelable: true}, init || {})));
+    // A press as a browser sends it: down, the field loses the focus, up; the click is the scenario's.
+    const press = (m) => { send(m.out, 'pointerdown'); m.field.blur(); };
+
+    const b = await open();
+    check('press fold: precondition: the search is open over the line', b.up() && document.activeElement === b.field, b.up());
+    let seen = null;
+    b.out.addEventListener('click', () => { seen = b.up(); }, {once: true});
+    press(b);
+    check('press fold: the search stays while the press is down', b.up(), b.up());
+    send(b.out, 'pointerup');
+    await sleep(100);
+    check('press fold: a release waits for its click', b.up(), b.up());
+    send(b.out, 'click');
+    check('press fold: the click folds it, before its own handlers', !b.up() && seen === false, [b.up(), seen]);
+
+    const n = await open();
+    press(n);
+    send(n.out, 'pointerup');
+    await sleep(500);
+    check('press fold: a press with no click folds it soon after', !n.up(), n.up());
+
+    for (const type of ['contextmenu', 'pointercancel']) {
+        const e = await open();
+        press(e);
+        send(e.out, type);
+        check('press fold: ' + type + ' folds it at once', !e.up(), e.up());
+    }
+    const t = await open();
+    press(t);
+    document.body.dispatchEvent(new KeyboardEvent('keydown', {key: 'Tab', bubbles: true}));
+    check('press fold: Tab folds it at once', !t.up(), t.up());
+
+    // Control: without a press, the focus leaving folds it at once.
+    const k = await open();
+    k.field.blur();
+    check('press fold: control: the focus leaving by the keyboard folds it at once', !k.up(), k.up());
+
+    // Asked for again while a fold waits, the search stays.
+    const a = await open();
+    press(a);
+    send(a.out, 'pointerup');
+    a.field.focus();
+    a.field.dispatchEvent(new Event('input', {bubbles: true}));
+    await sleep(500);
+    check('press fold: opened again, a fold that waited is dropped', a.up(), a.up());
+}
+
+async function pressChip() {
+    // A press on a filter's chip leaves an open search: the fold it waits for paints the chips row between the
+    // press and the chip's handler. Both filters hold the same value, so their chips read alike.
+    const fs = {plan: {tag1enabled: true, tag1displaymode: 'tabs', tag2enabled: true, tag2displaymode: 'tabs'}, competency: {}};
+    for (const [at, kept] of [[0, 'plan_tag2'], [1, 'plan_tag1']]) {
+        const m = mount({filtersettings: fs});
+        const toolbar = toolbarOf(m.c, 'plan');
+        const bar = toolbar.querySelector('[data-region="dims-line"]');
+        bar.style.cssText = 'display:flex;width:40px';
+        bar.querySelector('[data-region="dims-line-search"]').style.cssText = 'flex:none;width:300px';
+        m.respond(0, base({filtersettings: fs, totalplans: 3, plancards: [card(1, 'Alpha', {tag1: 'X', tag2: 'X'}),
+            card(2, 'Alpine', {tag1: 'X', tag2: 'Y'}), card(3, 'Alto', {tag1: 'Y', tag2: 'X'})]}));
+        await settle();
+        const held = () => ['plan_tag1', 'plan_tag2'].filter((name) => Array.from(m.c.querySelectorAll(
+            '[data-filter-field="' + name + '"]')).some((el) => el.dataset.filterValue === 'X' && el.getAttribute('aria-checked') === 'true'));
+        for (const name of ['plan_tag1', 'plan_tag2']) {
+            Array.from(m.c.querySelectorAll('[data-filter-field="' + name + '"]')).find((el) => el.dataset.filterValue === 'X').click();
+            await settle();
+        }
+        bar.querySelector('[data-action="dims-search-open"]').click();
+        await settle();
+        typeSearchIn(m.c, 'plan', 'al');
+        await sleep(200);
+        await settle();
+        check('press chip: precondition: the search is open with two chips that read alike', bar.classList.contains('dims-line--searching')
+            && JSON.stringify(chipWords(m.c, 'plan')) === '["X","X"]' && held().length === 2, [chipWords(m.c, 'plan'), held()]);
+        const chip = toolbar.querySelectorAll('.dims-line-chip')[at];
+        const send = (type) => chip.dispatchEvent(new PointerEvent(type, {bubbles: true, cancelable: true}));
+        send('pointerdown');
+        m.c.querySelector('.dims-line-input[data-search-type="plan"]').blur();
+        send('pointerup');
+        chip.click();
+        await settle();
+        check('press chip: the chip pressed releases its own filter alone (' + at + ')', JSON.stringify(held()) === JSON.stringify([kept])
+            && !bar.classList.contains('dims-line--searching'), held());
+        check('press chip: the text comes in as a chip beside the filter left (' + at + ')',
+            JSON.stringify(chipWords(m.c, 'plan')) === '["al","X"]', chipWords(m.c, 'plan'));
+    }
+}
+
 async function sectionLines() {
     // Each section's search searches that section alone.
     const b = mount({favouritesenabled: true});
@@ -2007,10 +2153,13 @@ const SCENARIOS = [
     oneLoadPerCardType,
     ghostCardHoldsNoResult,
     favouriteFocus,
+    ghostCount,
     ghostFocus,
     favouriteName,
     sectionResult,
     trailLink,
+    pressFold,
+    pressChip,
     sectionLines,
 ];
 
