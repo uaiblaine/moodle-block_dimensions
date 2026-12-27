@@ -628,7 +628,8 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
      *
      * Not before the session's first dataset, nor while its status bucket is loading, a ghost card
      * offers more of its items, or a load on its way can still add cards (see
-     * groupLoadCanAddCards()). The visible lines and the results announcement all ask here, so they
+     * groupLoadCanAddCards()); nor while it has no card at all and is known to miss some, which is
+     * where a load of the rest that failed leaves it. The visible lines and the results announcement all ask here, so they
      * cannot disagree.
      *
      * @param {HTMLElement} container Block container.
@@ -641,6 +642,11 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
             return false;
         }
         if (container.querySelector('.dims-ghost-card[data-ghost-type="' + type + '"]')) {
+            return false;
+        }
+        const misses = !state.fullDatasetLoaded[type] && (type === 'plan'
+            ? state.hasnonfavouriteplans && state.planStatus === 'active' : state.hasnonfavouritecompetencies);
+        if (misses && cardsOf(state.rawDataset, type).length === 0) {
             return false;
         }
         return !groupLoadCanAddCards(state, type);
@@ -1372,10 +1378,11 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
                filters, and would have lifted these had the grid stayed; it fetches only the plans
                of the bucket on screen, so the plans this bucket is missing are fetched below. The
                favourites filter also stays off when a response disabled favourites meanwhile; see
-               state.applySharedMetadata(). */
+               state.applySharedMetadata(), and when the last favourite plan was released meanwhile:
+               no star would be drawn to leave the filter by. */
             const searched = state.normalizedSearch.plan !== '' && state.normalizedSearch.plan !== previousSearch;
             const filters = searched ? {favourite: false, tag1: '', tag2: ''} : previousFilters;
-            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled;
+            state.favouriteFilterActive.plan = filters.favourite && state.favouritesEnabled && state.favouriteCountPlan > 0;
             /* eslint-disable camelcase */
             state.activeFilters.plan_tag1 = filters.tag1;
             state.activeFilters.plan_tag2 = filters.tag2;
@@ -1383,6 +1390,8 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
             state.filtersRendered = false;
             state.cardsRendered.plan = false;
             rerender(container, state, options);
+            // This error is the bucket's own: a load of the rest that lands does not take it away.
+            state.restFailed = false;
             showError(container, options.labels.loaderror);
             /* Fetch what the bucket gone back to is missing and nothing on screen offers, as the
                cached path above does and for the reasons given there. A response that disabled
@@ -1485,6 +1494,11 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
                 updateFavouriteCounts(state);
                 state.filtersRendered = false;
                 rerender(container, state, options);
+                if (state.restFailed && !leftOut(state).plans && !leftOut(state).competencies) {
+                    // What an earlier load could not bring is here now, and so its error is no longer true.
+                    state.restFailed = false;
+                    clearError(container);
+                }
                 // A follow-up load counts in before this one counts out, so the loading line stays up.
                 const next = loadWhatFavouritesLeftOut(container, state, options);
                 endGroupLoad(container, state, options.labels);
@@ -1496,6 +1510,7 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
                 }
                 forgetGroupRequest(state, loadPlans, loadCompetencies);
                 endGroupLoad(container, state, options.labels);
+                state.restFailed = true;
                 showError(container, options.labels.loaderror);
                 if (!TYPES.some((type) => state.cardsRendered[type])) {
                     // The cards of the first dataset waited for this load to be drawn with its own.
@@ -1505,7 +1520,6 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
                 // No render follows a failure: the empty-state line held for this load is settled here.
                 updateEmptyState(container, state, options.labels);
                 settleFocusRequest(container, state);
-                syncControls(container, state);
             });
 
         if (loadPlans) {
@@ -1534,8 +1548,8 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
     }
 
     /**
-     * Fetch whole every card list that still holds only the favourites of the first request and has
-     * nothing on screen to offer the rest.
+     * Which card lists still hold only the favourites of the first request and have nothing on screen
+     * to offer the rest.
      *
      * A section under its star has its ghost card for that. The star is up, with cards still missing,
      * under a search, which runs over every card; once a response disables favourites, when
@@ -1543,20 +1557,32 @@ define(['core/ajax', 'core/templates', 'core_user/repository', 'block_dimensions
      * rest that failed. Only the active bucket can miss plans, so while favourites are on they wait
      * until it is the one on screen.
      *
+     * @param {Object} state Application state.
+     * @return {Object} plans and competencies, each a boolean.
+     */
+    function leftOut(state) {
+        const unoffered = (type) => !state.fullDatasetLoaded[type] && !state.favouriteFilterActive[type];
+        return {
+            plans: unoffered('plan') && state.hasnonfavouriteplans
+                && (state.planStatus === 'active' || !state.favouritesEnabled),
+            competencies: unoffered('competency') && state.hasnonfavouritecompetencies
+        };
+    }
+
+    /**
+     * Fetch whole every card list that leftOut() names.
+     *
      * @param {HTMLElement} container Block container.
      * @param {Object} state Application state.
      * @param {Object} options Init options.
      * @return {Promise}
      */
     function loadWhatFavouritesLeftOut(container, state, options) {
-        const unoffered = (type) => !state.fullDatasetLoaded[type] && !state.favouriteFilterActive[type];
-        const plans = unoffered('plan') && state.hasnonfavouriteplans
-            && (state.planStatus === 'active' || !state.favouritesEnabled);
-        const competencies = unoffered('competency') && state.hasnonfavouritecompetencies;
-        if (!plans && !competencies) {
+        const missing = leftOut(state);
+        if (!missing.plans && !missing.competencies) {
             return Promise.resolve();
         }
-        return loadGroupDataset(container, state, options, loadGroupFor(plans, competencies));
+        return loadGroupDataset(container, state, options, loadGroupFor(missing.plans, missing.competencies));
     }
 
     /**
