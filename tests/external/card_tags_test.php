@@ -22,8 +22,6 @@ use core_competency\plan;
 use core_external\external_api;
 use local_dimensions\constants;
 use local_dimensions\helper;
-use PHPUnit\Framework\Attributes\CoversClass;
-use PHPUnit\Framework\Attributes\DataProvider;
 
 /**
  * The tag values on the cards: the text of a select option, formatted as plain text.
@@ -36,10 +34,10 @@ use PHPUnit\Framework\Attributes\DataProvider;
  * @category   test
  * @copyright  2026 Anderson Blaine
  * @license    http://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
+ * @covers     \block_dimensions\local\dataset_provider
+ * @covers     \block_dimensions\external\get_block_dataset
+ * @covers     \block_dimensions\plan_cards
  */
-#[CoversClass(\block_dimensions\local\dataset_provider::class)]
-#[CoversClass(\block_dimensions\external\get_block_dataset::class)]
-#[CoversClass(plan_cards::class)]
 final class card_tags_test extends advanced_testcase {
     /** @var string An option the multilang filter reduces to "Beginner" in English. */
     private const MULTILANG = '<span lang="en" class="multilang">Beginner</span>'
@@ -165,8 +163,8 @@ final class card_tags_test extends advanced_testcase {
      * @param string|null $expected1 What the client receives for it, null for no tag.
      * @param string $tag2 Stored option of tag2.
      * @param string|null $expected2 What the client receives for it.
+     * @dataProvider options_provider
      */
-    #[DataProvider('options_provider')]
     public function test_tag_values_are_plain_in_the_dataset(
         string $tag1,
         ?string $expected1,
