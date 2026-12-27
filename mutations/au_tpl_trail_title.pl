@@ -1,2 +1,2 @@
 # A cut trail name has no tooltip.
-s/ title="\{\{shortname\}\}"//g;
+s/ data-block-dimensions-tip="\{\{shortname\}\}"//g;
