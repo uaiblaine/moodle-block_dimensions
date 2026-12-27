@@ -930,7 +930,7 @@ MUTANTS = [
         'star-of-a-card-that-left', 'filters.js', ['favourite focus'],
         'Removing a favourite under the favourites star drops the focus with the card.',
         lines(
-            "                    focusNeighbourStar(container, btn, itemtype);",
+            "                    focusNeighbourStar(container, shown, itemtype);",
         ),
         lines(
             "                    // Nowhere.",
@@ -940,7 +940,7 @@ MUTANTS = [
         'star-focus-without-the-focus', 'filters.js', ['favourite focus'],
         'A press that did not hold the focus moves it.',
         lines(
-            "                const focused = document.activeElement === btn;",
+            "                const focused = document.activeElement === shown;",
         ),
         lines(
             "                const focused = true;",
@@ -1098,11 +1098,11 @@ MUTANTS = [
         'star-name-follows-the-state', 'filters.js', ['favourite name'],
         'The star is renamed with its state, losing the name of its card.',
         lines(
-            "            btn.setAttribute('title', title);",
+            "            shown.setAttribute('title', title);",
         ),
         lines(
-            "            btn.setAttribute('title', title);",
-            "            btn.setAttribute('aria-label', title);",
+            "            shown.setAttribute('title', title);",
+            "            shown.setAttribute('aria-label', title);",
         ),
     ),
     mutant(
@@ -1266,6 +1266,17 @@ MUTANTS = [
         ),
         lines(
             "            const kept = itemtype === 'plan' ? state.rawDataset.plancards : state.rawDataset.competencycards;",
+        ),
+    ),
+    mutant(
+        'star-drawn-again-stale', 'filters.js', ['kept star'],
+        'A star answered after its card was drawn again changes the one that left the page.',
+        lines(
+            "            const shown = container.querySelector('.dims-fav-btn[data-fav-type=\"' + itemtype + '\"][data-fav-id=\"' + itemid + '\"]')",
+            "                || btn;",
+        ),
+        lines(
+            "            const shown = btn;",
         ),
     ),
     mutant(
