@@ -2354,6 +2354,183 @@ async function barsShareNothing() {
         && JSON.stringify(ids(b.c, 'competency')) === '[11]', [ids(b.c, 'plan'), ids(b.c, 'competency')]);
 }
 
+// A learner with no favourite whose load of the rest fails, on a page that opens on a remembered bucket: back on
+// Active nothing on screen offers the plans that are missing, so going there asks for them again.
+async function restNobodyOffers() {
+    const none = () => base({plancounts: {active: 2, review: 0, complete: 1}, hasplancards: false, hascompetencies: false, totalplans: 2,
+        totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true});
+    const done = () => base({planstatus: 'complete', plancounts: {active: 2, review: 0, complete: 1}, plancards: [card(41, 'Done')],
+        competencycards: [], totalplans: 1, favouritesenabled: true});
+    const b = mount({openstatus: 'complete', favouritesenabled: true});
+    b.respond(0, none());
+    await settle();
+    b.fail(1);
+    await settle();
+    // The bucket's answer finds the competencies missing under no star, and asks for them; not for the plans.
+    b.respond(2, done());
+    await settle();
+    check('rest nobody offers: on another bucket the missing competencies alone are asked for again', b.ncalls() === 4
+        && b.call(3).args.loadgroup === 'competency', [b.ncalls(), b.ncalls() > 3 && b.call(3).args]);
+    if (b.ncalls() === 4) {
+        b.fail(3);
+        await settle();
+    }
+    const at = b.ncalls();
+    pill(b.c, 'active').click();
+    await settle();
+    check('rest nobody offers: back on Active both lists are asked for', b.ncalls() === at + 1 && b.call(at).args.loadgroup === ''
+        && b.call(at).args.planstatus === 'active', [at, b.ncalls(), b.ncalls() > at && b.call(at).args]);
+    check('rest nobody offers: a list known to miss cards is not said to be empty', empty(b.c) === '' && drawn(b.c, 'plan')
+        && count(b.c, 'plan') === null, [empty(b.c), count(b.c, 'plan')]);
+    if (b.ncalls() === at + 1) {
+        b.respond(at, fullActive());
+        await settle();
+    }
+    check('rest nobody offers: they show', JSON.stringify(ids(b.c, 'plan')) === '[1,2]' && JSON.stringify(ids(b.c, 'competency')) === '[11,12]',
+        [ids(b.c, 'plan'), ids(b.c, 'competency')]);
+
+    // A favourite plan and no favourite competency: the competencies asked for again as the bucket lands do arrive.
+    const c = mount({openstatus: 'complete', favouritesenabled: true});
+    c.respond(0, base({plancounts: {active: 2, review: 0, complete: 1}, plancards: [card(1, 'Alpha', {isfavourite: true})], hascompetencies: false,
+        totalplans: 2, totalcompetencies: 2, hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true}));
+    await settle();
+    c.fail(1);
+    await settle();
+    check('rest nobody offers: precondition: the competencies failed, and the error says so', errorShown(c.c) && c.ncalls() === 3,
+        [errorShown(c.c), c.ncalls()]);
+    c.respond(2, done());
+    await settle();
+    c.c.querySelector('.dims-error-retry').focus();
+    if (c.ncalls() === 4) {
+        c.respond(3, fullActive());
+        await settle();
+    }
+    check('rest nobody offers: once they arrive the error is gone', !errorShown(c.c) && JSON.stringify(ids(c.c, 'competency')) === '[11,12]'
+        && JSON.stringify(ids(c.c, 'plan')) === '[41]', [errorShown(c.c), ids(c.c, 'competency'), ids(c.c, 'plan')]);
+    check('rest nobody offers: a reader on Retry is left on the block, not on nothing', document.activeElement === c.c, focused());
+
+    // Two failures, made good one at a time: the plans' own request, then the competencies' as the bucket lands.
+    const h = mount({favouritesenabled: true});
+    h.respond(0, none());
+    await settle();
+    h.fail(1);
+    await settle();
+    typeSearchIn(h.c, 'plan', 'alp'); // Call 2: the plans alone.
+    await sleep(200);
+    await settle();
+    searchField(h.c, 'plan').focus();
+    h.respond(2, base({plancounts: {active: 2, review: 0, complete: 1}, plancards: [card(1, 'Alpha'), card(2, 'Beta')], totalplans: 2,
+        favouritesenabled: true}));
+    await settle();
+    check('rest nobody offers: the error stays while the competencies are still missing, and they are asked for', errorShown(h.c)
+        && h.ncalls() === 4 && h.call(3).args.loadgroup === 'competency' && JSON.stringify(ids(h.c, 'plan')) === '[1]',
+        [errorShown(h.c), h.ncalls(), ids(h.c, 'plan')]);
+    if (h.ncalls() === 4) {
+        h.respond(3, fullActive());
+        await settle();
+    }
+    check('rest nobody offers: it goes with the last of them, and a reader elsewhere keeps their place', !errorShown(h.c)
+        && JSON.stringify(ids(h.c, 'competency')) === '[11,12]' && document.activeElement === searchField(h.c, 'plan'),
+        [errorShown(h.c), ids(h.c, 'competency'), focused()]);
+}
+
+// The first dataset brings a favourite competency and no favourite plan; the plans' load fails.
+async function failedRestDrawsTheFirst() {
+    const b = mount({favouritesenabled: true});
+    b.respond(0, base({hasplancards: false, competencycards: [card(11, 'Comp one', {isfavourite: true})], totalplans: 2, totalcompetencies: 2,
+        hasnonfavouriteplans: true, hasnonfavouritecompetencies: true, favouritesenabled: true}));
+    await settle();
+    check('failed rest: precondition: the plans are on their way and nothing is drawn', b.ncalls() === 2
+        && b.call(1).args.loadgroup === 'plan' && allIds(b.c, 'competency').length === 0, [b.ncalls(), allIds(b.c, 'competency')]);
+    b.fail(1);
+    await settle();
+    check('failed rest: the favourite competency shows beside the error', errorShown(b.c) && JSON.stringify(ids(b.c, 'competency')) === '[11]',
+        [errorShown(b.c), ids(b.c, 'competency')]);
+    check('failed rest: its section does not say that nothing matched', !sectionSays(b.c, 'competency') && favChecked(b.c, 'competency') === 'true'
+        && count(b.c, 'competency') === 1, [sectionSays(b.c, 'competency'), favChecked(b.c, 'competency'), count(b.c, 'competency')]);
+    check('failed rest: the bar of the plans gives no count of what did not arrive', drawn(b.c, 'plan') && count(b.c, 'plan') === null,
+        [drawn(b.c, 'plan'), count(b.c, 'plan')]);
+
+    // No favourite at all: nothing arrived before the failure, and nothing is claimed about it.
+    const n = mount({favouritesenabled: true});
+    n.respond(0, base({hasplancards: false, hascompetencies: false, totalplans: 2, totalcompetencies: 2, hasnonfavouriteplans: true,
+        hasnonfavouritecompetencies: true, favouritesenabled: true}));
+    await settle();
+    n.fail(1);
+    await settle();
+    check('failed rest: with nothing drawn, neither the page nor the bar says there is nothing', errorShown(n.c) && empty(n.c) === ''
+        && drawn(n.c, 'plan') && count(n.c, 'plan') === null, [errorShown(n.c), empty(n.c), drawn(n.c, 'plan'), count(n.c, 'plan')]);
+
+    // Control: Active still misses plans, and the bucket on screen is whole and holds none.
+    const z = mount({favouritesenabled: true});
+    z.respond(0, base({plancards: [card(1, 'Alpha', {isfavourite: true})], hascompetencies: false, totalplans: 2,
+        hasnonfavouriteplans: true, favouritesenabled: true}));
+    await settle();
+    pill(z.c, 'review').click(); // Call 1.
+    await settle();
+    z.respond(1, base({planstatus: 'review', plancounts: noReview, hasplancards: false, favouritesenabled: true}));
+    await settle();
+    check('failed rest: control: a bucket that is whole and empty says so, whatever Active misses', z.ncalls() === 2
+        && checked(z.c) === 'review' && empty(z.c) === 'NOCOMPS' && count(z.c, 'plan') === 0,
+        [z.ncalls(), checked(z.c), empty(z.c), count(z.c, 'plan')]);
+}
+
+// A plan's star answers after the reader moved to another bucket.
+async function keptStar() {
+    const b = mount({favouritesenabled: true});
+    b.respond(0, base({plancards: [whole(1, 'Alpha', {isfavourite: true}), whole(2, 'Beta', {isfavourite: true})],
+        competencycards: [], totalplans: 2, favouritesenabled: true}));
+    await settle();
+    starOf(b.c, 1).click(); // Call 1.
+    pill(b.c, 'review').click(); // Call 2.
+    await settle();
+    answers(b, 1, false);
+    await settle();
+    b.respond(2, reviewBucket(true));
+    await settle();
+    pill(b.c, 'active').click();
+    await settle();
+    const pressed = (id) => { const s = starOf(b.c, id); return s && s.getAttribute('aria-pressed'); };
+    check('kept star: back on Active the plan reads released', pressed(1) === 'false', pressed(1));
+    check('kept star: control: the other plan keeps its star', pressed(2) === 'true', pressed(2));
+
+    // Both buckets are kept, so the reader is there and back before the star answers: its card was drawn again.
+    starOf(b.c, 2).click(); // Call 3.
+    pill(b.c, 'review').click();
+    await settle();
+    pill(b.c, 'active').click();
+    await settle();
+    check('kept star: precondition: the card was drawn again with the star it had', b.ncalls() === 4 && pressed(2) === 'true',
+        [b.ncalls(), pressed(2)]);
+    starOf(b.c, 2).focus();
+    answers(b, 3, false);
+    await settle();
+    check('kept star: an answer that finds its card drawn again reads on the star now on screen', pressed(2) === 'false'
+        && starOf(b.c, 2).title === 'ADD' && document.activeElement === starOf(b.c, 2), [pressed(2), starOf(b.c, 2).title, focused()]);
+
+    // The last favourite released, then a bucket that cannot be fetched: Active comes back without its filter.
+    const f = mount({favouritesenabled: true});
+    f.respond(0, base({plancards: [whole(1, 'Alpha', {isfavourite: true})], competencycards: [], totalplans: 2,
+        hasnonfavouriteplans: true, favouritesenabled: true}));
+    await settle();
+    starOf(f.c, 1).click(); // Call 1.
+    pill(f.c, 'review').click(); // Call 2.
+    await settle();
+    answers(f, 1, false);
+    await settle();
+    f.fail(2);
+    await settle();
+    check('kept star: the last one released before a failed switch leaves its plan on screen, and the rest asked for',
+        JSON.stringify(ids(f.c, 'plan')) === '[1]' && f.ncalls() === 4 && f.call(3).args.loadgroup === 'plan',
+        [ids(f.c, 'plan'), f.ncalls()]);
+    if (f.ncalls() === 4) {
+        f.respond(3, base({plancards: [card(1, 'Alpha'), card(2, 'Beta')], competencycards: [], totalplans: 2, favouritesenabled: true}));
+        await settle();
+    }
+    check('kept star: the error of the bucket stays when the rest lands', errorShown(f.c) && JSON.stringify(ids(f.c, 'plan')) === '[1,2]',
+        [errorShown(f.c), ids(f.c, 'plan')]);
+}
+
 // In run order. Scenarios share the page, so each mounts its own blocks and settles what it started.
 const SCENARIOS = [
     basics,
@@ -2400,6 +2577,9 @@ const SCENARIOS = [
     barsAndTheError,
     kitLateOrMissing,
     barsShareNothing,
+    restNobodyOffers,
+    failedRestDrawsTheFirst,
+    keptStar,
 ];
 
 // The family of a check: its name up to the first ': '.

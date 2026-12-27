@@ -1733,6 +1733,43 @@ final class dataset_provider_test extends advanced_testcase {
     }
 
     /**
+     * A batch of images that cannot be read costs no card, nor its trail: each reads what it still lacks.
+     */
+    public function test_a_failed_batch_of_images_costs_no_card(): void {
+        $this->resetAfterTest();
+        set_config('enabled', 1, 'core_competency');
+        $generator = $this->getDataGenerator()->get_plugin_generator('core_competency');
+        $user = $this->getDataGenerator()->create_user();
+        $comp = $generator->create_competency([
+            'competencyframeworkid' => $generator->create_framework()->get('id'),
+        ]);
+        $plan = $generator->create_plan(['userid' => $user->id, 'status' => plan::STATUS_ACTIVE]);
+        $generator->create_plan_competency(['planid' => $plan->get('id'), 'competencyid' => $comp->get('id')]);
+        $this->setUser($user);
+
+        $provider = new class ((int) $user->id) extends dataset_provider {
+            /** @var int How many batches were asked for. */
+            public int $batches = 0;
+
+            /**
+             * Fail the batch.
+             *
+             * @param array $competencyids The competencies asked for.
+             * @return array
+             */
+            protected function fetch_bulk_competency_metadata(array $competencyids): array {
+                $this->batches++;
+                throw new \dml_read_exception('batch');
+            }
+        };
+        $cards = $provider->get_plan_cards();
+
+        $this->assertSame(1, $provider->batches, 'the batch was asked for, and failed');
+        $this->assertSame([(int) $plan->get('id')], array_keys($cards));
+        $this->assertCount(1, $cards[$plan->get('id')]['trail']);
+    }
+
+    /**
      * A batch of trails that cannot be read costs a plan nothing but its own trail.
      *
      * The batch fails for every plan at once, so each card falls back to its own read; the one plan

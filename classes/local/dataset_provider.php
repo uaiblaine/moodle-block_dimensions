@@ -525,8 +525,9 @@ class dataset_provider {
      * when the template names a custom type, and its first competency's image when it has none of its
      * own. Read card by card, each costs at least one statement per plan.
      *
-     * Only what is missing afterwards is read by the card itself, so a plan whose trail cannot be
-     * read costs its own card the trail and no other card anything.
+     * Only what is missing afterwards is read by the card itself, so a batch that fails costs reads
+     * and no card: a plan whose trail or image cannot be read costs its own card the trail and no
+     * other card anything.
      *
      * @param array $plans The plans about to be drawn, whose template metadata is already resolved.
      * @return void
@@ -560,11 +561,16 @@ class dataset_provider {
             }
         }
 
-        $this->template_contexts($templateids);
-        $this->competency_contexts($competencyids);
-        $firstcompetencyids = array_diff_key($firstcompetencyids, $this->firstcompetencymetadata);
-        if ($firstcompetencyids) {
-            $this->firstcompetencymetadata += $this->fetch_bulk_competency_metadata(array_values($firstcompetencyids));
+        try {
+            $this->template_contexts($templateids);
+            $this->competency_contexts($competencyids);
+            $firstcompetencyids = array_diff_key($firstcompetencyids, $this->firstcompetencymetadata);
+            if ($firstcompetencyids) {
+                $this->firstcompetencymetadata += $this->fetch_bulk_competency_metadata(array_values($firstcompetencyids));
+            }
+        } catch (\Exception $e) {
+            // Each card reads what it still lacks, and reports its own failure.
+            return;
         }
     }
 
