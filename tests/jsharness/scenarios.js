@@ -2434,12 +2434,14 @@ async function restNobodyOffers() {
     c.respond(2, base({planstatus: 'complete', plancounts: {active: 2, review: 0, complete: 1}, plancards: [card(41, 'Done')],
         competencycards: [], totalplans: 1, favouritesenabled: true}));
     await settle();
+    c.c.querySelector('.dims-error-retry').focus();
     if (c.ncalls() === 4) {
         c.respond(3, fullActive());
         await settle();
     }
     check('rest nobody offers: once they arrive the error is gone', !errorShown(c.c) && JSON.stringify(ids(c.c, 'competency')) === '[11,12]'
         && JSON.stringify(ids(c.c, 'plan')) === '[41]', [errorShown(c.c), ids(c.c, 'competency'), ids(c.c, 'plan')]);
+    check('rest nobody offers: a reader on Retry is left on the block, not on nothing', document.activeElement === c.c, focused());
 }
 
 // The first dataset brings a favourite competency and no favourite plan; the plans' load fails.
