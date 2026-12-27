@@ -11,7 +11,7 @@ the 5.3 line needs Moodle 5.3 and stays there: this branch keeps its filter line
 
 ### Upgrading
 
-- **It needs `local_dimensions` v4.5.0.2** (`2024100724`), whose batch reads the cards now use. Replace the files of both
+- **It needs `local_dimensions` v4.5.0.2** (`2024100724` or later), whose batch reads the cards now use. Replace the files of both
   plugins, then run `php admin/cli/upgrade.php`.
 - **A favourite's accessible name is "Favourite: <name>"** and no longer changes with its state. A custom script or test
   that looks for the star by "Add to favourites" or "Remove from favourites" finds it by its title only.
@@ -42,7 +42,7 @@ No database changes.
 
 - **The shadows are there on a page written right to left.** Core reads the whole stylesheet for such a page and drops a
   declaration whose colour is written `rgb(0 0 0 / 10%)`. The shadow and veil tokens are written `rgba(0, 0, 0, 0.1)`, the same
-  colour, and a test asks core's own parser about every colour the plugin ships.
+  colour, and a test holds the colour functions of the stylesheet to the forms core's own parser reads.
 - **Names and tags are plain text on a site that has switched off "Remove HTML tags from all activity names"**
   (`formatstringstriptags`). "R&D" was drawn as `R&amp;D`, and a plan, competency or tag with a tag in its name failed
   the whole response, which left the block empty.
