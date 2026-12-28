@@ -21,6 +21,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The filter bars in a narrow column, and three smaller repairs** (2026100524), from the family's kit 2026100506. In a narrow column of a wide window (a block drawer,
+  a side column) Filters opened a sheet across the whole window: the panel now hangs under the controls, as wide as the
+  bar, and is a sheet on a narrow screen only. A bar whose controls do not fit beside a long scope takes its narrow form
+  instead of wrapping. Escape puts a button's tooltip away until the reader comes to a button again. A filter with no value
+  to offer no longer draws its heading, and the edges are thicker where the system asks for more contrast.
 - **The open search of a filter bar no longer closes under who comes back to it** (2026100523): a press elsewhere folds it a
   moment later, and the fold ran although the reader was already in the field again.
 - **A plans section that failed to load can be reached again** (2026100522). A learner with no favourite, on a block that
