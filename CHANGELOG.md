@@ -21,6 +21,11 @@ All notable changes to this project will be documented in this file.
 
 ### Fixed
 
+- **The filter bars in a narrow column, and three smaller repairs** (2026100524), from the family's kit 2026100506. In a narrow column of a wide window (a block drawer,
+  a side column) Filters opened a sheet across the whole window: the panel now hangs under the controls, as wide as the
+  bar, and is a sheet on a narrow screen only. A bar whose controls do not fit beside a long scope takes its narrow form
+  instead of wrapping. Escape puts a button's tooltip away until the reader comes to a button again. A filter with no value
+  to offer no longer draws its heading, and the edges are thicker where the system asks for more contrast.
 - **A plans section that failed to load can be reached again** (2026100522). A learner with no favourite, on a block that
   reopened on *Completed* or *In review*, found *Active* empty when the rest of the cards had failed to load, with nothing on
   the page to ask for them. Going back to *Active* now asks for what is missing.
